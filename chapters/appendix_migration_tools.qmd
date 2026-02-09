@@ -1,0 +1,15 @@
+# Appendix B: Migration, Tooling, and CI for Databases
+
+## Learning objectives
+- Understand basic migration strategies and tools (Flyway, Liquibase)
+- Automate schema changes safely using migrations and CI
+- Use tooling for backups, monitoring, and schema diffing
+
+## Outline
+- Schema migration patterns and tools
+- CI/CD considerations for database changes
+- Monitoring, backups, and schema evolution
+
+## Exercises
+- Create a simple migration and apply it using a CLI tool
+- Sketch a CI pipeline that includes DB migration and smoke tests

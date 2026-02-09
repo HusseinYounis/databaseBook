@@ -1,0 +1,19 @@
+# Chapter 11: Distributed Databases & Replication
+
+## Learning objectives
+- Understand replication models and consistency trade-offs
+- Learn basic distributed transactions and CAP implications
+- Explore replication and failover strategies for high availability
+
+## Overview
+This chapter introduces distributed database concepts: replication, consistency models, partitioning, and trade-offs.
+
+## Outline
+- Replication types (primary-replica, multi-primary)
+- Consistency models and the CAP theorem
+- Distributed transactions and two-phase commit
+- Failover, monitoring, and high availability
+
+## Exercises
+- Set up a simple replication and simulate failover (conceptual or using Docker)
+- Describe consistency trade-offs for a sample application

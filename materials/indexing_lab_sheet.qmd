@@ -1,0 +1,43 @@
+---
+title: "Indexing Lab Worksheet"
+format: pdf
+---
+
+# Indexing Lab — Worksheet
+
+Objective: Use the microbenchmark and explain-plan tools to evaluate index design trade-offs on the `library` dataset.
+
+## Setup
+
+1. Unzip `examples/library_lab.zip` if you have the packaged download, or create the DB: 
+
+```bash
+sqlite3 examples/library.db < examples/library_example.sql
+```
+
+2. Run the baseline benchmark and generate outputs:
+
+```bash
+python examples/indexing_bench.py --csv examples/indexing_results.csv --json examples/indexing_results.json --plot examples/indexing_plot.png
+```
+
+## Tasks
+
+1. Inspect `examples/indexing_results.csv`. For each query, report the baseline median and indexed median and compute the percent improvement.
+
+2. Run `EXPLAIN QUERY PLAN` for the `copies_per_book` and `authors_available` queries and paste the plan output into your worksheet.
+
+3. Create a composite index `CREATE INDEX ix_copies_isbn_status ON copies(isbn, status);` and re-run the benchmark. Report differences and explain why the composite index helps (or not).
+
+4. Design a covering index for the query that lists available copies per book and verify (via `EXPLAIN`) that the index reduces table access.
+
+5. (Optional) Using `PRAGMA page_count` and `PRAGMA page_size`, estimate the space overhead of the new indexes.
+
+## Deliverable
+
+- A short report (1 page) with: results table, `EXPLAIN` outputs, chosen indexes, and a short conclusion about trade-offs.
+
+## Instructor notes
+
+- Students may run the notebook `notebooks/indexing_lab.qmd` to automate steps and visualize results.
+- If generating PDFs fails due to missing LaTeX, instruct students to export the QMD file to HTML for printing.

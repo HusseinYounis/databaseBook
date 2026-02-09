@@ -1,0 +1,51 @@
+---
+title: "Lecture 6 — Joins, Subqueries, Views"
+format: revealjs
+---
+
+# Joins, Subqueries, and Views
+
+---
+
+## Learning objectives
+
+- Understand join types and performance considerations
+- Learn to rewrite correlated subqueries as joins
+- Use CTEs and views for modular queries
+
+---
+
+## Join Types
+
+- Inner, Left/Right/Full Outer, Cross
+- Examples and diagrammatic intuition
+
+---
+
+## Subqueries
+
+- Correlated vs uncorrelated
+- When to rewrite as joins
+
+---
+
+## CTEs and Views
+
+- Readability and performance trade-offs
+- Materialized views: concept and use cases
+
+---
+
+## Performance Tips
+
+- Index join keys
+- Push filters and aggregations early
+- Inspect `EXPLAIN` plans
+
+---
+
+## Lab
+
+- Use `examples/library.db` to run queries and compare `EXPLAIN QUERY PLAN` outputs
+
+***

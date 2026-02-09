@@ -1,0 +1,19 @@
+# Chapter 10: Security, Backup, and Recovery
+
+## Learning objectives
+- Apply basic security best practices for databases
+- Understand backup strategies and recovery techniques
+- Configure authentication and authorization mechanisms
+
+## Overview
+This chapter focuses on securing databases, implementing backups, and planning disaster recovery to protect data integrity and availability.
+
+## Outline
+- Authentication, roles, and privileges
+- Encryption at rest and in transit
+- Backup strategies (logical vs physical) and point-in-time recovery
+- Auditing and compliance basics
+
+## Exercises
+- Configure role-based access for a sample schema
+- Perform a backup and restore in a local DB instance

@@ -1,0 +1,14 @@
+/.quarto/
+/_site/
+/_book/
+/.vscode/
+/.RData
+/.Rhistory
+/__pycache__/
+*.pyc
+*.pyo
+/.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+*.log
+/_freeze/

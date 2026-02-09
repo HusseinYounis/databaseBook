@@ -1,0 +1,4 @@
+query,baseline_median_s,indexed_median_s,percent_change
+active_loans,0.000020,0.000020,1.49
+authors_available,0.000025,0.000025,1.78
+copies_per_book,0.000023,0.000023,1.08

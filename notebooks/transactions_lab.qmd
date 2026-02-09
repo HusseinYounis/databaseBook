@@ -1,0 +1,48 @@
+---
+title: "Transactions Lab: ACID, Isolation, and Anomalies"
+format: html
+editor: visual
+---
+
+This notebook demonstrates transaction behavior using SQLite. It includes examples of:
+
+- A concurrency demo script that shows lock contention and how to avoid anomalies
+- Using `BEGIN IMMEDIATE` to acquire write lock for safe transfers
+
+## 1. Initialize DB
+
+```{python}
+import sqlite3
+con = sqlite3.connect('examples/transactions.db')
+con.executescript(open('examples/transactions_example.sql').read())
+con.commit()
+con.close()
+print('DB initialized')
+```
+
+## 2. Demonstration: run the concurrency demo script (SQLite)
+
+```{python}
+# Run the prepared demo to see interleaving behavior and safe transfer
+import subprocess
+subprocess.run(['python','examples/transactions_demo.py'], check=True)
+```
+
+## 3. PostgreSQL demos (optional)
+
+If you have PostgreSQL available and `psycopg2` installed, try the Postgres demo which shows non-repeatable reads and phantom reads under different isolation levels:
+
+```bash
+pip install psycopg2-binary
+python examples/transactions_demo_pg.py
+```
+
+## 4. Exercises
+
+- Modify the worker delays to see different interleavings; document when conflicts occur.
+- Implement retries with exponential backoff on `sqlite3.OperationalError: database is locked` and measure robustness.
+- Run the PostgreSQL demo and explain observed differences under `READ COMMITTED` vs `REPEATABLE READ`.
+
+## 4. Instructor note
+
+SQLite serializes writes via database-level locks, which prevents some anomalies but creates contention; PostgreSQL implements MVCC and various isolation levels allowing demonstration of dirty reads, non-repeatable reads and phantom reads depending on isolation mode.

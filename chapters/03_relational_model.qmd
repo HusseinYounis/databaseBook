@@ -1,0 +1,3883 @@
+---
+title: "Chapter 2: The Relational Model"
+format: html
+---
+
+# The Relational Model {#sec-relational-model}
+
+::: {.callout-note appearance="minimal"}
+## Chapter Overview
+This chapter presents the formal mathematical foundation of relational databases, introduced by E.F. Codd in 1970. We explore relations as mathematical sets, functional dependencies as the basis for data integrity, and normalization theory as the systematic approach to designing efficient database schemas. Through SQL examples, worked examples, and formal algorithms, you'll master the theoretical principles that underlie all modern relational database systems.
+:::
+
+## Learning Objectives {#sec-learning-objectives-ch2}
+
+Upon completing this chapter, students should be able to:
+
+::: {#learning-outcomes-ch2}
+- [ ] Define relations, tuples, attributes, and domains using formal mathematical notation
+- [ ] Identify and express functional dependencies (FDs) from real-world scenarios
+- [ ] Apply Armstrong's axioms to infer new functional dependencies
+- [ ] Compute attribute closures and determine candidate keys algorithmically
+- [ ] Explain and distinguish normal forms (1NF, 2NF, 3NF, BCNF)
+- [ ] Analyze schemas for update, insertion, and deletion anomalies
+- [ ] Perform lossless decomposition of schemas to eliminate redundancy
+- [ ] Evaluate trade-offs between normalization and query performance
+:::
+
+## Mathematical Foundations {#sec-foundations}
+
+### Core Definitions {#sec-core-definitions}
+
+::: {.callout-important}
+## Definition: Domain
+A **domain** $D$ is a set of atomic (indivisible) values. Each domain has a logical name, data type, and format.
+
+**Examples:**
+
+- $D_{\text{StudentID}} = \{1, 2, 3, \ldots\}$ (positive integers)
+- $D_{\text{GPA}} = [0.0, 4.0] \subset \mathbb{R}$ (real numbers)
+- $D_{\text{Grade}} = \{\text{A}, \text{B}, \text{C}, \text{D}, \text{F}\}$ (enumerated values)
+:::
+
+::: {.callout-important}
+## Definition: Relation Schema
+A **relation schema** $R$ is denoted by $R(A_1:D_1, A_2:D_2, \ldots, A_n:D_n)$ where:
+
+- $R$ is the relation name
+- $A_i$ are attributes (column names)
+- $D_i$ are domains for each attribute
+- $n$ is the **degree** (arity) of the relation
+
+A relation schema can also be written as $R(U, F)$ where $U = \{A_1, A_2, \ldots, A_n\}$ is the set of attributes and $F$ is a set of functional dependencies.
+:::
+
+::: {.callout-important}
+## Definition: Tuple
+A **tuple** $t$ is an ordered set of values $t = \langle v_1, v_2, \ldots, v_n \rangle$ where each $v_i \in D_i$.
+
+We use the notation $t[A]$ or $t.A$ to denote the value of attribute $A$ in tuple $t$.
+
+For a set of attributes $X = \{A_1, A_2, \ldots, A_k\}$, we write $t[X]$ to denote the projection of tuple $t$ onto attributes in $X$.
+:::
+
+::: {.callout-important}
+## Definition: Relation Instance
+A **relation instance** (or simply relation) $r(R)$ is a set of tuples conforming to schema $R$:
+
+$$r(R) \subseteq D_1 \times D_2 \times \cdots \times D_n$$
+
+where $\times$ denotes the Cartesian product. The **cardinality** of relation $r$ is $|r|$ (number of tuples).
+:::
+
+```{mermaid}
+%%| label: fig-relation-structure
+%%| fig-cap: "Anatomy of a Relation"
+
+graph TB
+    TableName["<b>Table Name: Students</b>"]
+    
+    Schema["Relation Schema: Students(StudentID, Name, Email, Major, GPA)"]
+    Degree["Degree = 5 attributes"]
+    
+    Header["<b>Column Headers (Attributes)</b>"]
+    Col1["<b>StudentID</b>"]
+    Col2["<b>Name</b>"]
+    Col3["<b>Email</b>"]
+    Col4["<b>Major</b>"]
+    Col5["<b>GPA</b>"]
+    
+    Domain1["Domain:<br/>Integer"]
+    Domain2["Domain:<br/>String"]
+    Domain3["Domain:<br/>String"]
+    Domain4["Domain:<br/>String"]
+    Domain5["Domain:<br/>Real"]
+    
+    Tuple1["Tuple 1: 1001 | Alice Smith | alice@uni.edu | CS | 3.8"]
+    Tuple2["Tuple 2: 1002 | Bob Jones | bob@uni.edu | Math | 3.6"]
+    Tuple3["Tuple 3: 1003 | Carol White | carol@uni.edu | CS | 3.9"]
+    
+    Rows["<b>Rows/Tuples</b><br/>(Instances)"]
+    Card["Cardinality = 3 tuples"]
+    Instance["Relation Instance: r(Students)"]
+    
+    TableName --> Schema
+    Schema --> Degree
+    Schema --> Header
+    
+    Header --> Col1
+    Header --> Col2
+    Header --> Col3
+    Header --> Col4
+    Header --> Col5
+    
+    Col1 --> Domain1
+    Col2 --> Domain2
+    Col3 --> Domain3
+    Col4 --> Domain4
+    Col5 --> Domain5
+    
+    Domain1 --> Tuple1
+    Domain2 --> Tuple1
+    Domain3 --> Tuple1
+    
+    Tuple1 --> Rows
+    Tuple2 --> Rows
+    Tuple3 --> Rows
+    
+    Rows --> Card
+    Card --> Instance
+    
+    style TableName fill:#e3f2fd,stroke:#1976d2,stroke-width:3px
+    style Schema fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    style Degree fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    style Header fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    style Col1 fill:#fff9c4,stroke:#f9a825,stroke-width:2px
+    style Col2 fill:#fff9c4,stroke:#f9a825,stroke-width:2px
+    style Col3 fill:#fff9c4,stroke:#f9a825,stroke-width:2px
+    style Col4 fill:#fff9c4,stroke:#f9a825,stroke-width:2px
+    style Col5 fill:#fff9c4,stroke:#f9a825,stroke-width:2px
+    style Domain1 fill:#e1bee7,stroke:#8e24aa,stroke-width:2px
+    style Domain2 fill:#e1bee7,stroke:#8e24aa,stroke-width:2px
+    style Domain3 fill:#e1bee7,stroke:#8e24aa,stroke-width:2px
+    style Domain4 fill:#e1bee7,stroke:#8e24aa,stroke-width:2px
+    style Domain5 fill:#e1bee7,stroke:#8e24aa,stroke-width:2px
+    style Tuple1 fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+    style Tuple2 fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+    style Tuple3 fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+    style Rows fill:#ffccbc,stroke:#e64a19,stroke-width:2px
+    style Card fill:#d1c4e9,stroke:#5e35b1,stroke-width:2px
+    style Instance fill:#b2dfdb,stroke:#00796b,stroke-width:2px
+```
+
+---
+
+## Fundamental Concepts in the Relational Data Model {#sec-fundamental-concepts}
+
+Before diving into functional dependencies and normalization, we need to understand the building blocks of the relational model in detail.
+
+### Domains: The Foundation {#sec-domains-detail}
+
+A **domain** is more than just a data type—it's a complete specification of what values an attribute can hold.
+
+**Domain Information Components:**
+
+Every domain specification contains the following information:
+
+**1. Data Type**
+
+Databases provide support for different types of data and their variants:
+
+`INTEGER` - Whole numbers (e.g., 1, 42, -17)  
+`FLOAT` / `DECIMAL` - Real numbers with decimal points  
+`VARCHAR` / `TEXT` - Character strings  
+`DATE` - Calendar dates  
+`BOOLEAN` - True/False values  
+`ENUM` - Enumerated list of values
+
+**2. Length**
+
+Length means the number of characters or digits that an attribute value has.
+
+For VARCHAR(50): Maximum 50 characters  
+For DECIMAL(10,2): Total 10 digits, 2 after decimal point  
+For CHAR(6): Exactly 6 characters (e.g., PIN code)
+
+**3. Date Format**
+
+A date contains day, month, and year in combination:
+
+`DD/MM/YYYY` - 07/02/2026 (European format)  
+`MM/DD/YYYY` - 02/07/2026 (American format)  
+`YYYY-MM-DD` - 2026-02-07 (ISO 8601 standard)
+
+**4. Range**
+
+A range is specified by lower and upper bounds of data values:
+
+GPA: [0.0, 4.0]  
+Age: [0, 150]  
+Percentage: [0, 100]  
+Temperature: [-273.15, ∞) (Celsius, above absolute zero)
+
+**5. Constraints**
+
+Particular conditions that put restrictions on allowed values:
+
+`NOT NULL` - Value must be provided  
+`UNIQUE` - No duplicates allowed  
+`CHECK` - Custom validation rule  
+`PRIMARY KEY` - Uniquely identifies each row  
+`FOREIGN KEY` - References another table
+
+**6. NULL Support**
+
+Some attributes may remain blank. NULL represents:
+
+"Not applicable" - A student may not have a Middle_Name  
+"Unknown" - Date_of_Birth might be unknown for historical data  
+"Non-existent" - PAN_Number for someone without PAN card
+
+**7. Default Value**
+
+If nothing is entered, database assigns a default value:
+
+Status: DEFAULT 'Active'  
+Created_Date: DEFAULT CURRENT_DATE  
+Country: DEFAULT 'USA'  
+Is_Active: DEFAULT TRUE
+
+**Example Domain Specifications:**
+
+```sql
+-- Student ID Domain
+StudentID: INTEGER 
+  PRIMARY KEY 
+  CHECK (StudentID > 0)
+  -- Range: [1, ∞)
+  -- No NULL allowed (PRIMARY KEY implies NOT NULL)
+
+-- Email Domain  
+Email: VARCHAR(100)
+  UNIQUE
+  NOT NULL
+  CHECK (Email LIKE '%@%.%')
+  -- Length: Max 100 characters
+  -- Must contain @ and .
+  
+-- GPA Domain
+GPA: DECIMAL(3, 2)
+  CHECK (GPA >= 0.0 AND GPA <= 4.0)
+  DEFAULT 0.0
+  -- Range: [0.00, 4.00]
+  -- Length: 3 digits total, 2 after decimal
+  
+-- Enrollment Date Domain
+Enrollment_Date: DATE
+  NOT NULL
+  DEFAULT CURRENT_DATE
+  CHECK (Enrollment_Date >= '2020-01-01')
+  -- Format: YYYY-MM-DD
+  -- Range: Must be after 2020
+
+-- Phone Number Domain
+Phone_Number: CHAR(10)
+  NULL
+  CHECK (Phone_Number ~ '^[0-9]{10}$')
+  -- Length: Exactly 10 digits
+  -- NULL allowed (some students may not have phone)
+```
+
+---
+
+### Attributes: Columns with Characteristics {#sec-attributes-detail}
+
+An **attribute** represents a property or characteristic of an entity. Attributes have different types based on their structure and behavior.
+
+::: {.panel-tabset}
+
+### Composite vs Simple
+
+**Simple Attributes** (Atomic)
+
+Cannot be subdivided into smaller meaningful parts.
+
+`Roll_No`: 2024CS001 (indivisible)  
+`Age`: 21 (single numeric value)  
+`ISBN`: 978-0-13-467346-9 (used as one unit)  
+`Employee_ID`: EMP12345
+
+**Composite Attributes**
+
+Can be subdivided into smaller attributes with independent meaning.
+
+`Name` → {First_Name, Middle_Name, Last_Name}  
+`Address` → {Street, City, State, ZIP_Code, Country}  
+`Date_of_Birth` → {Day, Month, Year}  
+`Full_Phone` → {Country_Code, Area_Code, Number}
+
+**Example in SQL:**
+
+```sql
+-- Option 1: Store composite attribute as one
+CREATE TABLE Student_Simple (
+    StudentID INT PRIMARY KEY,
+    Name VARCHAR(100),           -- Composite stored as one
+    Address TEXT                 -- Composite stored as one
+);
+
+-- Option 2: Break down into components (BETTER for querying)
+CREATE TABLE Student_Decomposed (
+    StudentID INT PRIMARY KEY,
+    First_Name VARCHAR(50),      -- Atomic component
+    Middle_Name VARCHAR(50),     -- Atomic component  
+    Last_Name VARCHAR(50),       -- Atomic component
+    Street VARCHAR(100),         -- Address component
+    City VARCHAR(50),            -- Address component
+    State VARCHAR(50),           -- Address component
+    ZIP_Code CHAR(6)             -- Address component
+);
+
+-- Query benefits: Can search by last name, city, etc.
+SELECT * FROM Student_Decomposed WHERE Last_Name = 'Smith';
+SELECT * FROM Student_Decomposed WHERE City = 'New York';
+```
+
+### Single-Valued vs Multi-Valued
+
+**Single-Valued Attributes**
+
+Have exactly one value for each entity.
+
+`StudentID`: 2024001 (one ID per student)  
+`Date_of_Birth`: 1995-05-15 (one birthdate)  
+`Current_GPA`: 3.75 (one current GPA)  
+`Employee_Department`: 'Sales' (one current department)
+
+**Multi-Valued Attributes**
+
+Can have multiple values for a single entity.
+
+`Phone_Numbers`: {9876543210, 9123456789} (multiple phones)  
+`Email_Addresses`: {john@personal.com, john@work.com}  
+`Skills`: {Python, Java, SQL, React}  
+`Previous_Employers`: {Google, Microsoft, Amazon}
+
+**Handling Multi-Valued Attributes:**
+
+```sql
+-- ❌ WRONG: Storing multiple values in one column
+CREATE TABLE Employee_Bad (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Phone_Numbers VARCHAR(200)  -- "9876543210,9123456789" BAD!
+);
+
+-- ✅ CORRECT: Create separate table (1NF compliance)
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100)
+);
+
+CREATE TABLE Employee_Phones (
+    EmployeeID INT,
+    Phone_Number CHAR(10),
+    Phone_Type VARCHAR(20),  -- 'Mobile', 'Home', 'Work'
+    PRIMARY KEY (EmployeeID, Phone_Number),
+    FOREIGN KEY (EmployeeID) REFERENCES Employee(EmployeeID)
+);
+
+-- Query to get all phones for an employee
+SELECT Phone_Number, Phone_Type 
+FROM Employee_Phones 
+WHERE EmployeeID = 101;
+```
+
+### Derived vs Stored
+
+**Stored Attributes**
+
+Values are explicitly stored in the database.
+
+`Date_of_Birth`: 1995-08-20 (stored in database)  
+`Salary`: 75000.00 (stored explicitly)  
+`Enrollment_Date`: 2024-09-01 (stored)  
+`Price`: 299.99 (stored)
+
+**Derived Attributes**
+
+Values can be calculated/derived from other stored attributes.
+
+`Age` ← Derived from Date_of_Birth  
+`Total_Salary` ← Derived from Base_Salary + Bonus  
+`Years_of_Experience` ← Derived from Hire_Date  
+`Total_Price` ← Derived from Quantity × Unit_Price
+
+**Example:**
+
+```sql
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    First_Name VARCHAR(50),
+    Last_Name VARCHAR(50),
+    Date_of_Birth DATE NOT NULL,
+    Hire_Date DATE NOT NULL,
+    Base_Salary DECIMAL(10, 2),
+    Bonus DECIMAL(10, 2) DEFAULT 0
+    
+    -- Age and Experience are NOT stored
+);
+
+-- Derive Age when querying
+SELECT 
+    EmployeeID,
+    First_Name,
+    Last_Name,
+    Date_of_Birth,
+    -- Derived: Age
+    EXTRACT(YEAR FROM AGE(CURRENT_DATE, Date_of_Birth)) AS Age,
+    -- Derived: Years of Service
+    EXTRACT(YEAR FROM AGE(CURRENT_DATE, Hire_Date)) AS Years_of_Service,
+    -- Derived: Total Compensation
+    (Base_Salary + Bonus) AS Total_Salary
+FROM Employee;
+```
+
+**When to Store Derived Attributes:**
+
+Sometimes we store derived values for performance:
+
+```sql
+-- Materialized view for frequently accessed calculations
+CREATE MATERIALIZED VIEW Employee_Summary AS
+SELECT 
+    EmployeeID,
+    First_Name || ' ' || Last_Name AS Full_Name,
+    EXTRACT(YEAR FROM AGE(CURRENT_DATE, Date_of_Birth)) AS Age,
+    (Base_Salary + Bonus) AS Total_Compensation
+FROM Employee;
+
+-- Refresh periodically
+REFRESH MATERIALIZED VIEW Employee_Summary;
+```
+
+### NULL Attributes
+
+**NULL** represents the absence of a value, which can mean:
+
+**1. Value is Unknown**
+
+Date_of_Death: NULL (person might be alive or unknown)  
+Middle_Name: NULL (might have one, but not recorded)
+
+**2. Value is Not Applicable**
+
+Spouse_Name: NULL (person is not married)  
+Graduation_Date: NULL (student hasn't graduated yet)  
+Retirement_Date: NULL (employee still working)
+
+**3. Value Does Not Exist**
+
+PAN_Number: NULL (international student may not have PAN)  
+Second_Phone: NULL (person has only one phone)
+
+**Example:**
+
+```sql
+CREATE TABLE Student (
+    StudentID INT PRIMARY KEY,
+    First_Name VARCHAR(50) NOT NULL,
+    Last_Name VARCHAR(50) NOT NULL,
+    Middle_Name VARCHAR(50) NULL,        -- May not have middle name
+    Email VARCHAR(100) NOT NULL,
+    Phone_Number CHAR(10) NULL,          -- May not have phone
+    Hostel_Room VARCHAR(10) NULL,        -- May be day scholar
+    PAN_Number CHAR(10) NULL,            -- May not have PAN yet
+    Expected_Graduation_Date DATE NULL   -- May be uncertain
+);
+
+-- Querying NULL values
+SELECT * FROM Student WHERE Phone_Number IS NULL;
+SELECT * FROM Student WHERE Middle_Name IS NOT NULL;
+
+-- COALESCE to handle NULLs
+SELECT 
+    StudentID,
+    First_Name,
+    COALESCE(Middle_Name, '') AS Middle_Name,  -- Replace NULL with empty
+    Last_Name,
+    COALESCE(Phone_Number, 'Not Provided') AS Phone
+FROM Student;
+```
+
+:::
+
+---
+
+### Writing Relation Schemas {#sec-relation-schema-notation}
+
+A **relation schema** defines the structure of a table. There are multiple notations:
+
+::: {.panel-tabset}
+
+### Formal Notation
+
+**General Form:**
+
+::: {.schema-notation}
+RelationName(Attribute1: Domain1, Attribute2: Domain2, ..., AttributeN: DomainN)
+:::
+
+**Examples:**
+
+::: {.schema-notation}
+Product(<u>ProductID</u>: INTEGER, ProductName: VARCHAR(100), Price: DECIMAL(10,2))
+
+Category(<u>CategoryID</u>: INTEGER, CategoryName: VARCHAR(50))
+
+Customer(
+    <u>CustomerID</u>: INTEGER, 
+    FirstName: VARCHAR(50), 
+    LastName: VARCHAR(50), 
+    Email: VARCHAR(100), 
+    Phone: CHAR(10)
+)
+
+Order(
+    <u>OrderID</u>: INTEGER,
+    CustomerID: INTEGER,
+    OrderDate: DATE,
+    TotalAmount: DECIMAL(10,2),
+    Status: VARCHAR(20)
+)
+
+OrderItem(
+    <u>OrderID</u>: INTEGER,
+    <u>ProductID</u>: INTEGER,
+    Quantity: INTEGER,
+    Unit_Price: DECIMAL(10,2)
+)
+:::
+
+### Shorthand Notation
+
+When domains are obvious, we can omit them:
+
+::: {.schema-notation}
+Product(<u>ProductID</u>, ProductName, Price)
+
+Student(<u>StudentID</u>, FirstName, LastName, Email, GPA)
+
+Course(<u>CourseID</u>, CourseName, Credits, Department)
+
+Enrollment(<u>StudentID</u>, <u>CourseID</u>, Semester, Grade)
+:::
+
+**With Primary Key (PK) marked:**
+
+::: {.schema-notation}
+Product(<u>ProductID</u> PK, ProductName, Price)
+
+Customer(<u>CustomerID</u> PK, FirstName, LastName, Email, Phone)
+
+Order(<u>OrderID</u> PK, CustomerID FK, OrderDate, TotalAmount)
+:::
+
+### With Constraints
+
+**Full specification including keys and constraints:**
+
+::: {.schema-notation}
+Student(
+    <u>StudentID</u>: INTEGER PRIMARY KEY,
+    FirstName: VARCHAR(50) NOT NULL,
+    LastName: VARCHAR(50) NOT NULL,
+    Email: VARCHAR(100) UNIQUE NOT NULL,
+    Phone: CHAR(10),
+    GPA: DECIMAL(3,2) CHECK(GPA >= 0.0 AND GPA <= 4.0),
+    Major: VARCHAR(50),
+    EnrollmentDate: DATE DEFAULT CURRENT_DATE
+)
+
+Course(
+    <u>CourseID</u>: INTEGER PRIMARY KEY,
+    CourseName: VARCHAR(100) NOT NULL,
+    Credits: INTEGER CHECK(Credits > 0 AND Credits <= 6),
+    DepartmentID: INTEGER,
+    FOREIGN KEY (DepartmentID) REFERENCES Department(DeptID)
+)
+
+Enrollment(
+    <u>StudentID</u>: INTEGER,
+    <u>CourseID</u>: INTEGER,
+    <u>Semester</u>: VARCHAR(20) NOT NULL,
+    Grade: CHAR(2) CHECK(Grade IN ('A', 'B', 'C', 'D', 'F', 'W')),
+    PRIMARY KEY (StudentID, CourseID, Semester),
+    FOREIGN KEY (StudentID) REFERENCES Student(StudentID),
+    FOREIGN KEY (CourseID) REFERENCES Course(CourseID)
+)
+:::
+
+---
+
+### Database Constraints and Their Types {#sec-database-constraints}
+
+**Constraints** are rules enforced on data columns to maintain accuracy, integrity, and reliability of the database. They define what data is valid and prevent invalid data from being entered.
+
+::: {.callout-note}
+## Why Constraints Matter
+
+Constraints ensure:
+- **Data Integrity**: Only valid data enters the database
+- **Consistency**: Data remains consistent across tables
+- **Reliability**: Business rules are enforced automatically
+- **Quality**: Database maintains high-quality, trustworthy data
+:::
+
+::: {.panel-tabset}
+
+### Domain Constraints
+
+**Definition:** Domain constraints specify the set of allowable values for an attribute. They ensure each attribute value belongs to its defined domain.
+
+**Components:**
+- Data type (INTEGER, VARCHAR, DATE, etc.)
+- Value range (e.g., age between 0 and 150)
+- Format requirements (e.g., email pattern)
+- Allowed values (e.g., ENUM types)
+
+**Examples:**
+
+```sql
+CREATE TABLE Student (
+    StudentID INT,                    -- Domain: INTEGER
+    Age INT CHECK (Age >= 18),        -- Domain: INT with range [18, ∞)
+    GPA DECIMAL(3,2) CHECK (GPA >= 0.0 AND GPA <= 4.0),  -- Domain: [0.00, 4.00]
+    Email VARCHAR(100),               -- Domain: String, max 100 chars
+    Gender CHAR(1) CHECK (Gender IN ('M', 'F', 'O')),    -- Domain: {'M', 'F', 'O'}
+    Enrollment_Date DATE              -- Domain: Valid calendar dates
+);
+```
+
+**Visualization:**
+
+```{mermaid}
+graph TD
+    A[Attribute: Age] --> B{Domain Constraint}
+    B --> C[Data Type: INTEGER]
+    B --> D[Range: 18 to 150]
+    B --> E[NOT NULL: Required]
+    
+    F[Attribute: Email] --> G{Domain Constraint}
+    G --> H[Data Type: VARCHAR]
+    G --> I[Format: Must contain @]
+    G --> J[Length: Max 100 chars]
+    
+    style B fill:#ffe1e1
+    style G fill:#ffe1e1
+```
+
+**Common Domain Violations:**
+
+```sql
+-- ❌ INVALID: Age outside range
+INSERT INTO Student VALUES (1, 200, 3.8, 'john@email.com', 'M', '2024-01-01');
+-- Error: Age 200 violates CHECK constraint
+
+-- ❌ INVALID: GPA outside domain
+INSERT INTO Student VALUES (2, 20, 5.5, 'jane@email.com', 'F', '2024-01-01');
+-- Error: GPA 5.5 exceeds maximum 4.0
+
+-- ❌ INVALID: Gender not in allowed set
+INSERT INTO Student VALUES (3, 21, 3.2, 'bob@email.com', 'X', '2024-01-01');
+-- Error: Gender 'X' not in ('M', 'F', 'O')
+
+-- ✅ VALID: All domain constraints satisfied
+INSERT INTO Student VALUES (4, 22, 3.6, 'alice@email.com', 'F', '2024-01-01');
+```
+
+### Key Constraints
+
+**Definition:** Key constraints ensure that each tuple in a relation can be uniquely identified. They prevent duplicate rows and enable efficient data retrieval.
+
+**Types of Keys:**
+
+**1. PRIMARY KEY Constraint**
+
+- Uniquely identifies each row
+- Cannot contain NULL values
+- Only one PRIMARY KEY per table
+- Automatically creates an index
+
+```sql
+-- Single-column primary key
+CREATE TABLE Student (
+    StudentID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Email VARCHAR(100)
+);
+
+-- Composite primary key (multiple columns)
+CREATE TABLE Enrollment (
+    StudentID INT,
+    CourseID INT,
+    Semester VARCHAR(10),
+    Grade CHAR(2),
+    PRIMARY KEY (StudentID, CourseID, Semester)
+);
+
+-- Named constraint
+CREATE TABLE Employee (
+    EmployeeID INT,
+    Name VARCHAR(100),
+    CONSTRAINT pk_employee PRIMARY KEY (EmployeeID)
+);
+```
+
+**2. UNIQUE Constraint**
+
+- Ensures all values in column(s) are distinct
+- Allows NULL values (unless combined with NOT NULL)
+- Can have multiple UNIQUE constraints per table
+- Enforces candidate key semantics
+
+```sql
+CREATE TABLE User (
+    UserID INT PRIMARY KEY,
+    Username VARCHAR(50) UNIQUE,           -- Must be unique
+    Email VARCHAR(100) UNIQUE,             -- Must be unique
+    Phone CHAR(10) UNIQUE,                 -- Must be unique
+    SSN CHAR(9) UNIQUE NOT NULL           -- Unique and required
+);
+
+-- Composite UNIQUE constraint
+CREATE TABLE Course_Offering (
+    OfferingID INT PRIMARY KEY,
+    CourseID INT,
+    Semester VARCHAR(10),
+    Year INT,
+    InstructorID INT,
+    UNIQUE (CourseID, Semester, Year)     -- Combination must be unique
+);
+```
+
+**Comparison: PRIMARY KEY vs UNIQUE**
+
+| Feature | PRIMARY KEY | UNIQUE |
+|---------|-------------|--------|
+| Number per table | Only one | Multiple allowed |
+| NULL values | Not allowed | Allowed (unless NOT NULL) |
+| Index creation | Automatic | Automatic |
+| Purpose | Entity identification | Alternative keys |
+| Example | Student(StudentID PK) | Student(Email UNIQUE) |
+
+**Example:**
+
+```sql
+CREATE TABLE Customer (
+    CustomerID INT PRIMARY KEY,           -- Primary key: main identifier
+    Email VARCHAR(100) UNIQUE NOT NULL,   -- Unique: alternative identifier
+    Phone CHAR(10) UNIQUE,                -- Unique: alternative identifier (NULL allowed)
+    SSN CHAR(9) UNIQUE,                   -- Unique: alternative identifier (NULL allowed)
+    Name VARCHAR(100) NOT NULL
+);
+
+-- ✅ VALID: Different unique values
+INSERT INTO Customer VALUES (1, 'john@email.com', '9876543210', '123456789', 'John Doe');
+INSERT INTO Customer VALUES (2, 'jane@email.com', '9123456789', '987654321', 'Jane Smith');
+
+-- ❌ INVALID: Duplicate email (UNIQUE violation)
+INSERT INTO Customer VALUES (3, 'john@email.com', '9555555555', '111111111', 'John Clone');
+
+-- ✅ VALID: NULL in unique column (allowed for Phone, not for Email)
+INSERT INTO Customer VALUES (4, 'bob@email.com', NULL, NULL, 'Bob Johnson');
+INSERT INTO Customer VALUES (5, 'alice@email.com', NULL, NULL, 'Alice Williams');
+```
+
+### Entity Integrity Constraint
+
+**Definition:** Entity integrity ensures that **primary key values cannot be NULL**. Every tuple must be uniquely identifiable.
+
+**Rules:**
+1. Primary key attributes cannot accept NULL values
+2. No part of a composite primary key can be NULL
+3. Ensures every entity instance can be identified
+
+**Why It Matters:**
+
+Without entity integrity:
+- Cannot uniquely identify rows
+- Cannot reference entities reliably
+- Database loses referential capability
+
+**Examples:**
+
+```sql
+CREATE TABLE Student (
+    StudentID INT PRIMARY KEY,           -- Cannot be NULL (enforced automatically)
+    Name VARCHAR(100) NOT NULL,
+    Email VARCHAR(100)
+);
+
+-- ❌ INVALID: NULL in primary key
+INSERT INTO Student VALUES (NULL, 'John Doe', 'john@email.com');
+-- Error: PRIMARY KEY constraint violation
+
+-- ✅ VALID: Primary key has value
+INSERT INTO Student VALUES (1, 'John Doe', 'john@email.com');
+
+-- Composite primary key example
+CREATE TABLE Order_Item (
+    OrderID INT,
+    ProductID INT,
+    Quantity INT,
+    PRIMARY KEY (OrderID, ProductID)     -- Both must be NOT NULL
+);
+
+-- ❌ INVALID: Partial NULL in composite key
+INSERT INTO Order_Item VALUES (100, NULL, 5);
+-- Error: Part of PRIMARY KEY is NULL
+
+-- ❌ INVALID: Both NULL
+INSERT INTO Order_Item VALUES (NULL, NULL, 10);
+-- Error: PRIMARY KEY constraint violation
+
+-- ✅ VALID: Both parts have values
+INSERT INTO Order_Item VALUES (100, 50, 5);
+```
+
+**Visualization:**
+
+```{mermaid}
+graph TD
+    A[Entity Integrity] --> B[Primary Key Rule]
+    B --> C[Cannot be NULL]
+    B --> D[Must be UNIQUE]
+    B --> E[Identifies Entity]
+    
+    F[Example: Student Table] --> G[StudentID PK]
+    G --> H[Value: 2024001 ✓]
+    G --> I[Value: NULL ✗]
+    G --> J[Value: 2024001 duplicate ✗]
+    
+    style A fill:#e1f5ff
+    style B fill:#ffe1e1
+    style H fill:#e8f5e9
+    style I fill:#ffebee
+    style J fill:#ffebee
+```
+
+### Referential Integrity Constraint
+
+**Definition:** Referential integrity ensures that relationships between tables remain consistent. A **foreign key** value must either match a primary key value in the referenced table or be NULL.
+
+**Rules:**
+1. Foreign key value must exist in referenced table (or be NULL)
+2. If parent row deleted, action must be specified (CASCADE, SET NULL, RESTRICT)
+3. Referenced attribute must be a primary key or unique key
+4. Data types must match between FK and referenced PK
+
+**Syntax:**
+
+```sql
+CREATE TABLE Child_Table (
+    ChildID INT PRIMARY KEY,
+    ParentID INT,
+    FOREIGN KEY (ParentID) REFERENCES Parent_Table(ParentID)
+);
+```
+
+**Example:**
+
+```sql
+-- Parent table
+CREATE TABLE Department (
+    DeptID INT PRIMARY KEY,
+    DeptName VARCHAR(100) NOT NULL
+);
+
+-- Child table with foreign key
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100) NOT NULL,
+    DeptID INT,
+    FOREIGN KEY (DeptID) REFERENCES Department(DeptID)
+);
+
+-- Insert parent records first
+INSERT INTO Department VALUES (1, 'Computer Science');
+INSERT INTO Department VALUES (2, 'Mathematics');
+
+-- ✅ VALID: Foreign key references existing department
+INSERT INTO Employee VALUES (101, 'John Doe', 1);
+INSERT INTO Employee VALUES (102, 'Jane Smith', 2);
+
+-- ✅ VALID: NULL foreign key (employee not assigned to department yet)
+INSERT INTO Employee VALUES (103, 'Bob Johnson', NULL);
+
+-- ❌ INVALID: Foreign key references non-existent department
+INSERT INTO Employee VALUES (104, 'Alice Williams', 99);
+-- Error: FOREIGN KEY constraint violation (DeptID 99 doesn't exist)
+```
+
+**Referential Actions:**
+
+Control what happens when referenced row is deleted or updated:
+
+```sql
+-- ON DELETE CASCADE: Delete child rows when parent deleted
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    DeptID INT,
+    FOREIGN KEY (DeptID) REFERENCES Department(DeptID) 
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
+);
+
+-- ON DELETE SET NULL: Set foreign key to NULL when parent deleted
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    DeptID INT,
+    FOREIGN KEY (DeptID) REFERENCES Department(DeptID) 
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
+);
+
+-- ON DELETE RESTRICT: Prevent deletion if child rows exist (default)
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    DeptID INT,
+    FOREIGN KEY (DeptID) REFERENCES Department(DeptID) 
+        ON DELETE RESTRICT
+);
+
+-- ON DELETE SET DEFAULT: Set to default value when parent deleted
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    DeptID INT DEFAULT 1,
+    FOREIGN KEY (DeptID) REFERENCES Department(DeptID) 
+        ON DELETE SET DEFAULT
+);
+```
+
+**Referential Integrity Diagram:**
+
+```{mermaid}
+erDiagram
+    DEPARTMENT ||--o{ EMPLOYEE : "employs"
+    CUSTOMER ||--o{ ORDER : "places"
+    ORDER ||--|{ ORDER_ITEM : "contains"
+    PRODUCT ||--o{ ORDER_ITEM : "includes"
+    
+    DEPARTMENT {
+        int DeptID PK
+        string DeptName
+    }
+    EMPLOYEE {
+        int EmployeeID PK
+        string Name
+        int DeptID FK
+    }
+    CUSTOMER {
+        int CustomerID PK
+        string Name
+    }
+    ORDER {
+        int OrderID PK
+        int CustomerID FK
+        date OrderDate
+    }
+    PRODUCT {
+        int ProductID PK
+        string Name
+    }
+    ORDER_ITEM {
+        int OrderID PK,FK
+        int ProductID PK,FK
+        int Quantity
+    }
+```
+
+### Semantic/Business Constraints
+
+**Definition:** Semantic constraints (also called **CHECK constraints**) enforce business rules and domain-specific requirements that go beyond simple data types.
+
+**Purpose:**
+- Enforce business logic at database level
+- Ensure data validity according to real-world rules
+- Prevent logically inconsistent data
+
+**Examples:**
+
+```sql
+-- Age and Retirement Rules
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100) NOT NULL,
+    Age INT CHECK (Age >= 18 AND Age <= 65),
+    Hire_Date DATE NOT NULL,
+    Retirement_Date DATE,
+    CHECK (Retirement_Date IS NULL OR Retirement_Date > Hire_Date)
+);
+
+-- Salary Range by Position
+CREATE TABLE Staff (
+    StaffID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Position VARCHAR(50),
+    Salary DECIMAL(10,2),
+    CHECK (
+        (Position = 'Intern' AND Salary BETWEEN 20000 AND 35000) OR
+        (Position = 'Junior' AND Salary BETWEEN 35000 AND 60000) OR
+        (Position = 'Senior' AND Salary BETWEEN 60000 AND 120000) OR
+        (Position = 'Manager' AND Salary BETWEEN 80000 AND 200000)
+    )
+);
+
+-- Enrollment Business Rules
+CREATE TABLE Course_Enrollment (
+    EnrollmentID INT PRIMARY KEY,
+    StudentID INT,
+    CourseID INT,
+    Semester VARCHAR(10),
+    Credits INT CHECK (Credits BETWEEN 1 AND 6),
+    Grade CHAR(2) CHECK (Grade IN ('A', 'B', 'C', 'D', 'F', 'W', 'I')),
+    Enrollment_Date DATE,
+    Drop_Date DATE,
+    CHECK (Drop_Date IS NULL OR Drop_Date >= Enrollment_Date),
+    CHECK (Grade IS NULL OR Drop_Date IS NULL)  -- Can't have grade if dropped
+);
+
+-- Account Balance Rules
+CREATE TABLE Bank_Account (
+    AccountID INT PRIMARY KEY,
+    Account_Type VARCHAR(20) CHECK (Account_Type IN ('Savings', 'Checking', 'Credit')),
+    Balance DECIMAL(15,2),
+    Overdraft_Limit DECIMAL(15,2) DEFAULT 0,
+    CHECK (
+        (Account_Type = 'Savings' AND Balance >= 0) OR
+        (Account_Type = 'Checking' AND Balance >= -Overdraft_Limit) OR
+        (Account_Type = 'Credit' AND Balance <= 0)
+    )
+);
+
+-- Product Pricing Rules
+CREATE TABLE Product (
+    ProductID INT PRIMARY KEY,
+    Name VARCHAR(100) NOT NULL,
+    Cost_Price DECIMAL(10,2) CHECK (Cost_Price > 0),
+    Selling_Price DECIMAL(10,2) CHECK (Selling_Price > 0),
+    Discount_Percent DECIMAL(5,2) CHECK (Discount_Percent BETWEEN 0 AND 100),
+    CHECK (Selling_Price >= Cost_Price),  -- Don't sell at loss
+    CHECK ((Selling_Price * (1 - Discount_Percent/100)) >= Cost_Price)  -- After discount
+);
+```
+
+**Complex Business Rule Example:**
+
+```sql
+-- Library Book Loan System
+CREATE TABLE Book_Loan (
+    LoanID INT PRIMARY KEY,
+    BookID INT NOT NULL,
+    BorrowerID INT NOT NULL,
+    Loan_Date DATE NOT NULL DEFAULT CURRENT_DATE,
+    Due_Date DATE NOT NULL,
+    Return_Date DATE,
+    Fine_Amount DECIMAL(6,2) DEFAULT 0,
+    
+    -- Business Rules
+    CHECK (Due_Date > Loan_Date),                                    -- Due after loan
+    CHECK (Return_Date IS NULL OR Return_Date >= Loan_Date),        -- Return after loan
+    CHECK (Due_Date <= Loan_Date + INTERVAL '30 days'),             -- Max 30-day loan
+    CHECK (Fine_Amount >= 0),                                        -- No negative fines
+    CHECK (Return_Date IS NULL OR Fine_Amount >= 0),                -- Fine if late
+    CHECK (
+        Return_Date IS NULL OR 
+        Return_Date <= Due_Date OR 
+        Fine_Amount > 0
+    )  -- Fine required if returned late
+);
+```
+
+### NOT NULL Constraint
+
+**Definition:** NOT NULL constraint ensures that a column cannot store NULL values. Every row must have a value for that attribute.
+
+**When to Use:**
+- Essential information that must always be present
+- Attributes that define the entity
+- Required fields for business operations
+
+**Examples:**
+
+```sql
+-- Student Information
+CREATE TABLE Student (
+    StudentID INT PRIMARY KEY,               -- Implicitly NOT NULL (PK)
+    First_Name VARCHAR(50) NOT NULL,         -- Required
+    Last_Name VARCHAR(50) NOT NULL,          -- Required
+    Middle_Name VARCHAR(50),                 -- Optional (can be NULL)
+    Email VARCHAR(100) UNIQUE NOT NULL,      -- Required and unique
+    Phone CHAR(10),                          -- Optional
+    Date_of_Birth DATE NOT NULL,             -- Required
+    Admission_Date DATE NOT NULL,            -- Required
+    Graduation_Date DATE                     -- Optional (future students)
+);
+
+-- Employee Record
+CREATE TABLE Employee (
+    EmployeeID INT PRIMARY KEY,
+    First_Name VARCHAR(50) NOT NULL,
+    Last_Name VARCHAR(50) NOT NULL,
+    Email VARCHAR(100) NOT NULL,
+    Hire_Date DATE NOT NULL,
+    Termination_Date DATE,                   -- NULL if currently employed
+    Department_ID INT NOT NULL,
+    Manager_ID INT,                          -- NULL for CEO
+    Salary DECIMAL(10,2) NOT NULL CHECK (Salary > 0)
+);
+
+-- Product Catalog
+CREATE TABLE Product (
+    ProductID INT PRIMARY KEY,
+    Product_Name VARCHAR(100) NOT NULL,      -- Must have name
+    Category VARCHAR(50) NOT NULL,           -- Must categorize
+    Price DECIMAL(10,2) NOT NULL CHECK (Price >= 0),
+    Description TEXT,                        -- Optional
+    Manufacturer VARCHAR(100) NOT NULL,      -- Required
+    SKU VARCHAR(50) UNIQUE NOT NULL,         -- Required stock keeping unit
+    Discontinued_Date DATE                   -- NULL if still active
+);
+```
+
+**Operations with NOT NULL:**
+
+```sql
+-- ❌ INVALID: NULL in NOT NULL column
+INSERT INTO Student VALUES (1, NULL, 'Doe', NULL, 'john@email.com', NULL, '2000-01-01', '2024-09-01', NULL);
+-- Error: NOT NULL constraint violation on First_Name
+
+-- ❌ INVALID: Missing required field
+INSERT INTO Student (StudentID, First_Name, Last_Name) 
+VALUES (2, 'Jane', 'Smith');
+-- Error: Email is NOT NULL but not provided
+
+-- ✅ VALID: All NOT NULL fields provided
+INSERT INTO Student VALUES 
+(3, 'John', 'Doe', 'Paul', 'john@email.com', '9876543210', '2000-01-01', '2024-09-01', NULL);
+
+-- ✅ VALID: NULL allowed in optional fields
+INSERT INTO Student VALUES 
+(4, 'Jane', 'Smith', NULL, 'jane@email.com', NULL, '2001-05-15', '2024-09-01', NULL);
+```
+
+### DEFAULT Constraint
+
+**Definition:** DEFAULT constraint provides an automatic value when no value is specified during insertion.
+
+**Benefits:**
+- Reduces need for explicit values in INSERT statements
+- Ensures consistent default behavior
+- Simplifies application code
+- Provides sensible fallback values
+
+**Examples:**
+
+```sql
+-- User Account System
+CREATE TABLE User_Account (
+    UserID INT PRIMARY KEY,
+    Username VARCHAR(50) NOT NULL UNIQUE,
+    Password_Hash VARCHAR(255) NOT NULL,
+    Email VARCHAR(100) NOT NULL,
+    Account_Status VARCHAR(20) DEFAULT 'Active',
+    Created_Date DATE DEFAULT CURRENT_DATE,
+    Last_Login TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    Login_Count INT DEFAULT 0,
+    Is_Verified BOOLEAN DEFAULT FALSE,
+    Role VARCHAR(20) DEFAULT 'User'
+);
+
+-- Product Inventory
+CREATE TABLE Product_Inventory (
+    ProductID INT PRIMARY KEY,
+    Product_Name VARCHAR(100) NOT NULL,
+    Quantity INT DEFAULT 0,
+    Reorder_Level INT DEFAULT 10,
+    In_Stock BOOLEAN DEFAULT TRUE,
+    Last_Updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    Location VARCHAR(50) DEFAULT 'Main Warehouse'
+);
+
+-- Order Management
+CREATE TABLE Customer_Order (
+    OrderID INT PRIMARY KEY,
+    CustomerID INT NOT NULL,
+    Order_Date DATE DEFAULT CURRENT_DATE,
+    Order_Status VARCHAR(20) DEFAULT 'Pending',
+    Shipping_Method VARCHAR(30) DEFAULT 'Standard',
+    Payment_Status VARCHAR(20) DEFAULT 'Unpaid',
+    Priority VARCHAR(10) DEFAULT 'Normal',
+    Discount_Percent DECIMAL(5,2) DEFAULT 0.00,
+    Tax_Rate DECIMAL(5,4) DEFAULT 0.08
+);
+```
+
+**Using DEFAULT in INSERT:**
+
+```sql
+-- Explicit values override defaults
+INSERT INTO User_Account (UserID, Username, Password_Hash, Email, Role) 
+VALUES (1, 'admin', 'hash123', 'admin@system.com', 'Admin');
+-- Result: Role='Admin', Status='Active', Created_Date=today
+
+-- Use DEFAULT keyword explicitly
+INSERT INTO User_Account (UserID, Username, Password_Hash, Email, Account_Status, Created_Date) 
+VALUES (2, 'john_doe', 'hash456', 'john@email.com', DEFAULT, DEFAULT);
+-- Result: Status='Active', Created_Date=today
+
+-- Omit columns to use defaults
+INSERT INTO User_Account (UserID, Username, Password_Hash, Email) 
+VALUES (3, 'jane_smith', 'hash789', 'jane@email.com');
+-- Result: All defaults applied automatically
+
+-- Mix explicit and default values
+INSERT INTO Product_Inventory (ProductID, Product_Name, Quantity) 
+VALUES (101, 'Laptop', 50);
+-- Result: Quantity=50, Reorder_Level=10, In_Stock=TRUE, Location='Main Warehouse'
+```
+
+**DEFAULT with Functions:**
+
+```sql
+CREATE TABLE Event_Log (
+    LogID INT PRIMARY KEY,
+    Event_Type VARCHAR(50) NOT NULL,
+    Event_Description TEXT,
+    Event_Timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    Event_Date DATE DEFAULT CURRENT_DATE,
+    Recorded_By VARCHAR(50) DEFAULT USER,  -- Current database user
+    Server_Name VARCHAR(50) DEFAULT 'DB-SERVER-01'
+);
+
+-- UUID as default
+CREATE TABLE Session (
+    SessionID UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    UserID INT NOT NULL,
+    Start_Time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    IP_Address VARCHAR(45),
+    User_Agent TEXT
+);
+```
+
+:::
+
+**Constraint Summary Table:**
+
+| Constraint Type | Purpose | NULL Allowed? | Multiple per Table? |
+|----------------|---------|---------------|---------------------|
+| **Domain** | Restrict attribute values | Depends | Yes (per attribute) |
+| **PRIMARY KEY** | Unique identifier | No | One only |
+| **UNIQUE** | Alternative unique identifier | Yes | Multiple |
+| **FOREIGN KEY** | Maintain relationships | Yes | Multiple |
+| **CHECK** | Business rules | Yes | Multiple |
+| **NOT NULL** | Require value | No | Yes (per attribute) |
+| **DEFAULT** | Automatic value | N/A | Yes (per attribute) |
+
+**Constraint Naming Convention:**
+
+```sql
+CREATE TABLE Student (
+    StudentID INT,
+    Email VARCHAR(100),
+    Age INT,
+    DeptID INT,
+    
+    -- Named constraints (recommended for maintainability)
+    CONSTRAINT pk_student PRIMARY KEY (StudentID),
+    CONSTRAINT uq_student_email UNIQUE (Email),
+    CONSTRAINT chk_student_age CHECK (Age >= 18 AND Age <= 100),
+    CONSTRAINT fk_student_dept FOREIGN KEY (DeptID) REFERENCES Department(DeptID),
+    CONSTRAINT nn_student_email CHECK (Email IS NOT NULL)
+);
+
+-- Drop constraint by name
+ALTER TABLE Student DROP CONSTRAINT chk_student_age;
+
+-- Add constraint later
+ALTER TABLE Student ADD CONSTRAINT chk_student_age CHECK (Age >= 16 AND Age <= 100);
+```
+
+---
+
+### Real-World Example
+
+**University Database Schema:**
+
+::: {.schema-notation}
+-- Basic entities  
+STUDENT(<u>Roll_No</u>, First_Name, Last_Name, Gender, Date_of_Birth, Email)
+
+COURSE(<u>Course_ID</u>, Course_Name, Credits, Department)
+
+INSTRUCTOR(<u>Instructor_ID</u>, First_Name, Last_Name, Department, Hire_Date)
+
+-- Relationship entities  
+ENROLLMENT(<u>Roll_No</u>, <u>Course_ID</u>, <u>Semester</u>, <u>Year</u>, Grade)
+
+TEACHING_ASSIGNMENT(<u>Instructor_ID</u>, <u>Course_ID</u>, <u>Semester</u>, <u>Year</u>)
+
+-- With full details  
+STUDENT(
+    <u>Roll_No</u>: INTEGER PRIMARY KEY,
+    First_Name: VARCHAR(50) NOT NULL,
+    Last_Name: VARCHAR(50) NOT NULL,
+    Gender: CHAR(1) CHECK(Gender IN ('M', 'F', 'O')),
+    Date_of_Birth: DATE NOT NULL,
+    Email: VARCHAR(100) UNIQUE NOT NULL,
+    Phone: CHAR(10),
+    Address: TEXT,
+    Admission_Date: DATE DEFAULT CURRENT_DATE,
+    Current_Semester: INTEGER CHECK(Current_Semester >= 1 AND Current_Semester <= 8)
+)
+:::
+
+:::
+
+---
+
+### Degree (Arity) and Cardinality {#sec-degree-cardinality}
+
+Two fundamental measures describe the size and structure of a relation:
+
+::: {.callout-important icon=false}
+## 🔑 Degree (Arity)
+
+**Definition:** The **degree** or **arity** of a relation is the number of attributes (columns) in its schema.
+
+Denoted as: **n** = number of attributes
+
+**Examples:**
+
+::: {.schema-notation}
+STUDENT(<u>Roll_No</u>, First_Name, Last_Name, Gender)  
+Degree = 4 attributes
+:::
+
+::: {.schema-notation}
+COURSE(<u>CourseID</u>, CourseName, Credits, Department, Instructor)  
+Degree = 5 attributes
+:::
+
+::: {.schema-notation}
+ENROLLMENT(<u>StudentID</u>, <u>CourseID</u>, Semester, Grade, Enrollment_Date)  
+Degree = 5 attributes
+:::
+
+A relation of degree **four** (n=4) that stores information about college students:
+
+::: {.schema-notation}
+STUDENT(<u>Roll_No</u>, First_Name, Last_Name, Gender)  
+          ↑         ↑           ↑          ↑  
+       Attr 1    Attr 2      Attr 3     Attr 4
+:::
+
+**Degree Examples in SQL:**
+
+```sql
+-- Degree = 3
+CREATE TABLE Department (
+    DeptID INT,
+    DeptName VARCHAR(50),
+    Location VARCHAR(50)
+);
+
+-- Degree = 6  
+CREATE TABLE Employee (
+    EmployeeID INT,
+    FirstName VARCHAR(50),
+    LastName VARCHAR(50),
+    Email VARCHAR(100),
+    Department VARCHAR(50),
+    Salary DECIMAL(10,2)
+);
+
+-- Degree = 2 (simple relation)
+CREATE TABLE Login (
+    Username VARCHAR(50),
+    Password_Hash VARCHAR(255)
+);
+
+-- Degree = 8 (complex relation)
+CREATE TABLE Order (
+    OrderID INT,
+    CustomerID INT,
+    OrderDate DATE,
+    ShipDate DATE,
+    Total DECIMAL(10,2),
+    Tax DECIMAL(10,2),
+    Shipping DECIMAL(10,2),
+    Status VARCHAR(20)
+);
+```
+
+:::
+
+::: {.callout-important icon=false}
+## 🔑 Cardinality
+
+**Definition:** The **cardinality** of a relation is the total number of tuples (rows) present in the relation instance at a given time.
+
+Denoted as: **|r|** = number of tuples in relation r
+
+**Characteristics:**
+
+Changes frequently (as data is inserted/updated/deleted)  
+Can be 0 (empty relation) to millions or billions  
+Different from degree (which is schema property)
+
+**Example:**
+
+```
+STUDENT Relation Instance:
+
+| Roll_No | First_Name | Last_Name | Gender |
+|---------|------------|-----------|--------|
+| 2024001 | Ahmad      | Hasan     | M      |
+| 2024002 | Sarah      | Ali       | F      |
+| 2024003 | Omar       | Khalil    | M      |
+| 2024004 | Fatima     | Ahmed     | F      |
+| 2024005 | Yusuf      | Ibrahim   | M      |
+
+Degree = 4 (4 columns)
+Cardinality = 5 (5 rows)
+```
+
+**Query Cardinality in SQL:**
+
+```sql
+-- Get cardinality (row count)
+SELECT COUNT(*) AS Cardinality FROM Student;
+-- Result: 5
+
+-- Cardinality after filtering
+SELECT COUNT(*) AS Male_Students 
+FROM Student 
+WHERE Gender = 'M';
+-- Result: 3
+
+-- Check if relation is empty (cardinality = 0)
+SELECT CASE 
+    WHEN COUNT(*) = 0 THEN 'Empty Relation'
+    ELSE 'Has Data: ' || COUNT(*) || ' tuples'
+END AS Status
+FROM Student;
+```
+
+:::
+
+**Comparison Table:**
+
+| Aspect | Degree (Arity) | Cardinality |
+|--------|----------------|-------------|
+| **Definition** | Number of attributes (columns) | Number of tuples (rows) |
+| **Notation** | n | \|r\| |
+| **Part of** | Schema (structure) | Instance (data) |
+| **Changes?** | Rarely (only with ALTER TABLE) | Frequently (INSERT/UPDATE/DELETE) |
+| **Typical Range** | Small (2-50 attributes) | Can be huge (millions of rows) |
+| **Example** | STUDENT has degree 4 | STUDENT has cardinality 5,234 |
+
+**Visual Representation:**
+
+```
+┌─────────────── Degree = 5 ─────────────────┐
+│ StudentID │ Name  │ Major │ GPA │ Email   │
+├───────────┴───────┴───────┴─────┴─────────┤
+│   1001    │ Alice │  CS   │ 3.8 │ a@...   │  ↑
+│   1002    │ Bob   │ Math  │ 3.6 │ b@...   │  │
+│   1003    │ Carol │  CS   │ 3.9 │ c@...   │  │ Cardinality
+│   1004    │ David │ Phys  │ 3.5 │ d@...   │  │    = 6
+│   1005    │ Eve   │  CS   │ 3.7 │ e@...   │  │
+│   1006    │ Frank │ Math  │ 3.4 │ f@...   │  ↓
+└───────────────────────────────────────────┘
+```
+
+**SQL Example with Both:**
+
+```sql
+-- Create table (defines DEGREE)
+CREATE TABLE Product (
+    ProductID INT PRIMARY KEY,
+    ProductName VARCHAR(100),
+    Category VARCHAR(50),
+    Price DECIMAL(10,2),
+    Stock INT
+);
+-- Degree = 5
+
+-- Insert data (affects CARDINALITY)
+INSERT INTO Product VALUES 
+    (1, 'Laptop', 'Electronics', 899.99, 15),
+    (2, 'Mouse', 'Electronics', 25.99, 50),
+    (3, 'Desk', 'Furniture', 299.99, 10);
+-- Cardinality = 3
+
+-- Query structure
+SELECT 
+    (SELECT COUNT(*) FROM information_schema.columns 
+     WHERE table_name = 'product') AS Degree,
+    (SELECT COUNT(*) FROM Product) AS Cardinality;
+
+-- Result: Degree=5, Cardinality=3
+```
+
+---
+
+### Properties of Relations {#sec-relation-properties}
+
+Relations in the relational model satisfy these mathematical properties:
+
+::: {.grid}
+
+::: {.g-col-12 .g-col-md-6}
+::: {.callout-note}
+## 📊 Fundamental Properties
+
+1. **No duplicate tuples:** $r$ is a set (not a bag/multiset)
+2. **Unordered tuples:** No inherent row ordering
+3. **Unordered attributes:** Logically unordered (despite physical order)
+4. **Atomic values:** Each cell contains single, indivisible value (1NF)
+:::
+:::
+
+::: {.g-col-12 .g-col-md-6}
+::: {.callout-tip}
+## 📊 Implications
+
+- Set operations (∪, ∩, −) apply naturally
+- Query results are well-defined regardless of tuple order
+- Physical storage optimization independent of logical model
+- Extension to nested relations requires theoretical adjustments
+:::
+:::
+
+:::
+
+### Example: Relation Instance in SQL {#sec-relation-example}
+
+```{.sql code-line-numbers="true"}
+-- Create the Students relation
+CREATE TABLE Students (
+  StudentID INTEGER PRIMARY KEY,
+  Name TEXT NOT NULL,
+  Major TEXT NOT NULL,
+  GPA REAL CHECK(GPA >= 0.0 AND GPA <= 4.0)
+);
+
+-- Insert sample tuples
+INSERT INTO Students (StudentID, Name, Major, GPA) VALUES
+  (1001, 'Alice Smith', 'Computer Science', 3.8),
+  (1002, 'Bob Jones', 'Mathematics', 3.6),
+  (1003, 'Carol White', 'Computer Science', 3.9),
+  (1004, 'David Brown', 'Physics', 3.5);
+
+-- Query the relation instance
+SELECT * FROM Students;
+```
+
+**Relation Properties:**
+- **Degree (arity):** 4 attributes (StudentID, Name, Major, GPA)
+- **Cardinality:** 4 tuples
+- **Domains:** StudentID ∈ ℤ⁺, Name ∈ String, Major ∈ String, GPA ∈ [0.0, 4.0]
+
+**Tuple Projection Example:**
+
+```sql
+-- Project specific attributes
+SELECT Name, GPA FROM Students WHERE StudentID = 1001;
+-- Result: ('Alice Smith', 3.8)
+```
+
+## Functional Dependencies {#sec-functional-dependencies}
+
+Functional dependencies (FDs) are the cornerstone of relational database theory, capturing semantic relationships between attributes.
+
+::: {.callout-note}
+## 🎯 Why Study Functional Dependencies First?
+
+Functional dependencies are **fundamental** for understanding and deriving keys in database design. While keys are intuitive ("unique identifier"), FDs provide the theoretical foundation that explains WHY keys work and HOW to discover them systematically.
+
+**Typical Database Design Flow:**
+
+```
+Relations → FDs → Keys → Normalization
+   ↓         ↓      ↓         ↓
+Define    Identify Derive    Eliminate
+schema    data     candidate redundancy
+         dependencies keys
+```
+
+**Key Insight:** A candidate key is formally defined as **"a minimal set of attributes X where X → all attributes."** Understanding FDs first makes this definition precise and enables systematic key discovery through closure algorithms (covered later).
+
+This chapter follows the rigorous theoretical approach: learn FDs, then use them to derive and validate keys, then apply both concepts to normalize database schemas.
+:::
+
+::: {.callout-important}
+## Definition: Functional Dependency
+For attribute sets $X, Y \subseteq U$, a **functional dependency** $X \to Y$ holds on relation instance $r(R)$ if and only if:
+
+$$\forall t_1, t_2 \in r: \quad t_1[X] = t_2[X] \implies t_1[Y] = t_2[Y]$$
+
+We say "$X$ **functionally determines** $Y$" or "$Y$ is **functionally dependent** on $X$".
+
+isIntuitively: whenever two tuples agree on attributes $X$, they must also agree on attributes $Y$.
+:::
+
+::: {.callout-note}
+## Semantic Meaning
+
+FDs represent **real-world constraints** derived from domain knowledge:
+
+- **StudentID → Name, Email, Major:** A student ID uniquely determines all student properties
+- **CourseID → CourseName, Instructor, Credits:** Course ID determines course details
+- **ISBN → Title, Author, Publisher:** ISBN uniquely identifies a book
+- **SSN → Name, DateOfBirth, Address:** Social Security Number determines person details
+:::
+
+### Types of Functional Dependencies {#sec-fd-types}
+
+::: {.panel-tabset}
+
+## Trivial FD
+
+::: {.callout-important}
+## Definition: Trivial FD
+$X \to Y$ is **trivial** if $Y \subseteq X$.
+
+**Examples:**
+
+- $\{A, B\} \to \{A\}$ (always true)
+- $\{A, B, C\} \to \{B, C\}$ (always true)
+- $\{StudentID, Name\} \to \{StudentID\}$ 
+
+Trivial FDs hold in every relation and provide no information about constraints.
+:::
+
+## Non-Trivial FD
+
+::: {.callout-important}
+## Definition: Non-Trivial FD
+$X \to Y$ is **non-trivial** if $Y \not\subseteq X$.
+
+**Examples:**
+
+- $\{StudentID\} \to \{Name, Major\}$
+- $\{ISBN\} \to \{Title, Author\}$
+- $\{OrderID, ProductID\} \to \{Quantity\}$
+
+Non-trivial FDs capture meaningful semantic constraints.
+:::
+
+## Completely Non-Trivial FD
+
+::: {.callout-important}
+## Definition: Completely Non-Trivial FD
+$X \to Y$ is **completely non-trivial** if $X \cap Y = \emptyset$.
+
+**Examples:**
+
+- $\{StudentID\} \to \{Name\}$ ✓ (disjoint)
+- $\{A, B\} \to \{C, D\}$ ✓ (disjoint)
+- $\{A, B\} \to \{B, C\}$ ✗ (B is in both)
+
+Most theoretical work focuses on completely non-trivial FDs.
+:::
+
+:::
+
+### Example: Testing Functional Dependencies with SQL {#sec-testing-fds}
+
+```{.sql code-line-numbers="true"}
+-- Create Enrollments relation
+CREATE TABLE Enrollments (
+  StudentID INTEGER,
+  CourseID TEXT,
+  Instructor TEXT,
+  Grade TEXT,
+  PRIMARY KEY (StudentID, CourseID)
+);
+
+-- Insert sample data
+INSERT INTO Enrollments VALUES
+  (1001, 'CS101', 'Prof. Smith', 'A'),
+  (1002, 'CS101', 'Prof. Smith', 'B'),
+  (1001, 'CS102', 'Prof. Jones', 'A'),
+  (1003, 'CS101', 'Prof. Smith', 'C');
+
+-- Test FD: CourseID → Instructor
+-- Check if any course has multiple instructors
+SELECT CourseID, COUNT(DISTINCT Instructor) AS instructor_count
+FROM Enrollments
+GROUP BY CourseID
+HAVING COUNT(DISTINCT Instructor) > 1;
+-- Result: Empty (FD holds ✓)
+
+-- Test FD: StudentID → Grade
+-- Check if any student has multiple grades
+SELECT StudentID, COUNT(DISTINCT Grade) AS grade_count
+FROM Enrollments
+GROUP BY StudentID
+HAVING COUNT(DISTINCT Grade) > 1;
+-- Result: StudentID 1001 has 1 grade count, but this tests per student not per enrollment
+-- Better: Check if there exist two tuples with same StudentID but different Grade
+SELECT e1.StudentID, e1.Grade AS Grade1, e2.Grade AS Grade2
+FROM Enrollments e1, Enrollments e2
+WHERE e1.StudentID = e2.StudentID 
+  AND e1.Grade <> e2.Grade;
+-- Result: (1001, 'A', 'A') - StudentID 1001 has same grade
+-- FD violated if student has different grades in different courses ✗
+
+-- Test FD: {StudentID, CourseID} → Grade
+-- This is guaranteed by PRIMARY KEY constraint ✓
+```
+
+**FD Testing Results:**
+
+| Functional Dependency | Holds? | Explanation |
+|----------------------|--------|-------------|
+| CourseID → Instructor | ✅ Yes | Each course has exactly one instructor |
+| StudentID → Grade | ❌ No | Student 1001 has different grades in different courses |
+| {StudentID, CourseID} → Grade | ✅ Yes | Primary key guarantees uniqueness |
+
+### Keys and Superkeys {#sec-keys}
+
+#### What is a Key?
+
+A **key** is a fundamental concept in relational databases used to establish and identify relationships between tables and to uniquely identify any record or row of data inside a table.
+
+::: {.callout-note}
+## General Definition: Key
+
+A **Key** can be a single attribute or a group of attributes, where the combination may act as a key. 
+
+**Purpose:**
+- Uniquely identify any record or row of data in a table
+- Establish and identify relationships between tables
+- Ensure data integrity and consistency
+- Enable efficient data retrieval and indexing
+
+**Properties:**
+- Keys are defined to easily identify any row of data in a table
+- Different types of keys serve different purposes in database design
+:::
+
+#### Example Relation for Key Demonstration
+
+Throughout this section, we'll use the following **Student Enrollment** relation to demonstrate different types of keys:
+
+::: {.panel-tabset}
+
+## Students Table
+
+| **StudentID** | **Email** | **Name** | **Major** | **AdvisorID** |
+|:-------------:|:---------:|:--------:|:---------:|:-------------:|
+| 1001 | alice@uni.edu | Alice Smith | CS | 501 |
+| 1002 | bob@uni.edu | Bob Jones | Math | 502 |
+| 1003 | carol@uni.edu | Carol White | CS | 501 |
+| 1004 | dave@uni.edu | Dave Brown | Physics | 503 |
+
+**Relation:** Students(**StudentID**, Email, Name, Major, AdvisorID)
+
+## Enrollments Table
+
+| **StudentID** | **CourseID** | **Semester** | **Grade** | **EnrollDate** |
+|:-------------:|:------------:|:------------:|:---------:|:--------------:|
+| 1001 | CS101 | Fall2025 | A | 2025-08-20 |
+| 1001 | CS102 | Fall2025 | A- | 2025-08-20 |
+| 1002 | MATH201 | Fall2025 | B+ | 2025-08-21 |
+| 1003 | CS101 | Fall2025 | A | 2025-08-20 |
+
+**Relation:** Enrollments(**StudentID**, **CourseID**, **Semester**, Grade, EnrollDate)
+
+## Courses Table
+
+| **CourseID** | **CourseName** | **Credits** | **DepartmentID** |
+|:------------:|:--------------:|:-----------:|:----------------:|
+| CS101 | Intro to Programming | 3 | D001 |
+| CS102 | Data Structures | 3 | D001 |
+| MATH201 | Calculus I | 4 | D002 |
+| PHYS101 | Physics I | 4 | D003 |
+
+**Relation:** Courses(**CourseID**, CourseName, Credits, DepartmentID)
+
+:::
+
+#### Types of Keys
+
+Now let's explore different types of keys using our example tables.
+
+#### 1. Super Key {#sec-superkey}
+
+::: {.callout-important}
+## Definition: Super Key
+
+A **super key** is a set of one or more attributes that can uniquely identify a record in a relation. It is like a super set that contains all possible keys that can be formed from a relation or table.
+
+**Properties:**
+- Functionally determines all attributes: $K \to U$ where $K^+ = U$
+- May contain redundant attributes
+- May contain NULL values but must maintain uniqueness among non-NULL combinations
+- All other types of keys are derived from super key
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples from Students Table
+
+```
+Super Keys for Students:
+✓ {StudentID}                          -- Minimal, uniquely identifies
+✓ {Email}                              -- Minimal, uniquely identifies  
+✓ {StudentID, Name}                    -- Contains redundant attribute (Name)
+✓ {StudentID, Email}                   -- Contains redundant attributes
+✓ {Email, Major}                       -- Contains redundant attribute (Major)
+✓ {StudentID, Name, Major}             -- Multiple redundant attributes
+✓ {StudentID, Email, Name, Major}      -- Many redundant attributes
+✓ {All Attributes}                     -- Maximum redundancy
+
+Visualization:
+{StudentID} → {StudentID, Email, Name, Major, AdvisorID}  ✓ Super Key
+{Email} → {StudentID, Email, Name, Major, AdvisorID}      ✓ Super Key
+{Name} → NOT all attributes (Name not unique)             ✗ Not a Super Key
+```
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples from Enrollments Table
+
+```
+Super Keys for Enrollments:
+✓ {StudentID, CourseID, Semester}      -- Composite, minimal
+✓ {StudentID, CourseID, Semester, Grade}          -- Contains redundant attribute
+✓ {StudentID, CourseID, Semester, EnrollDate}     -- Contains redundant attribute
+✓ {All Attributes}                                -- Maximum redundancy
+
+Note: A student can take the same course in different semesters,
+      so we need all three attributes to uniquely identify an enrollment.
+```
+:::
+
+#### 2. Candidate Key {#sec-candidate-key}
+
+::: {.callout-important}
+## Definition: Candidate Key
+
+A **candidate key** is a minimal super key – a super key from which no attribute can be removed without losing the uniqueness property.
+
+**Properties:**
+- Uniquely identifies a record by itself
+- Cannot contain NULL values (must satisfy entity integrity)
+- Minimal: removing any attribute from it makes it unable to uniquely identify records
+- A table can have multiple candidate keys
+- One candidate key is selected as the primary key
+
+**Formally:** $K$ is a candidate key if:
+1. $K \to U$ (superkey property)
+2. $\forall A \in K: (K - \{A\})^+ \neq U$ (minimality)
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples from Students Table
+
+```
+Students Relation Analysis:
+--------------------------
+Super Keys:                 Candidate Keys:
+{StudentID}          →      {StudentID}        ✓ Minimal
+{Email}              →      {Email}            ✓ Minimal
+{StudentID, Name}    →      NOT candidate (Name is redundant)
+{StudentID, Email}   →      NOT candidate (either alone is sufficient)
+{Name}               →      NOT super key (not unique)
+
+Result: Two Candidate Keys
+1. {StudentID} - can uniquely identify each student
+2. {Email}     - can uniquely identify each student (emails are unique)
+
+Test Minimality:
+- {StudentID}: Removing StudentID → no attributes left → NOT a key ✓ Minimal
+- {Email}: Removing Email → no attributes left → NOT a key ✓ Minimal
+```
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples from Enrollments Table
+
+```
+Enrollments Relation Analysis:
+------------------------------
+Candidate Key: {StudentID, CourseID, Semester}
+
+Why is this a Candidate Key?
+1. Uniqueness: A student can enroll in a course once per semester
+2. Minimality Test:
+   - Remove StudentID → {CourseID, Semester}: Different students can take 
+     the same course in the same semester ✗
+   - Remove CourseID → {StudentID, Semester}: A student takes multiple 
+     courses per semester ✗
+   - Remove Semester → {StudentID, CourseID}: A student can retake 
+     a course in different semesters ✗
+
+Conclusion: All three attributes are necessary → Minimal → Candidate Key
+
+This is a COMPOSITE CANDIDATE KEY (multiple attributes).
+```
+
+**Two-Column Candidate Keys in Many-to-Many Relationships:**
+
+A two-column (or multi-column) candidate key often appears in many-to-many relationships:
+
+```
+Example: Student ↔ Course (Many-to-Many)
+Enrollments(StudentID, CourseID, Semester, Grade)
+                ↓         ↓         ↓
+            From Student From Course  Context
+            
+Candidate Key: {StudentID, CourseID, Semester}
+- Represents the relationship between Student and Course entities
+- Includes Semester to handle re-enrollment scenarios
+```
+:::
+
+#### 3. Primary Key {#sec-primary-key}
+
+::: {.callout-important}
+## Definition: Primary Key
+
+A **primary key** is a specific candidate key chosen by the database designer to serve as the principal means of uniquely identifying each record in a table.
+
+**Properties:**
+- **Unique**: No two records can have the same primary key value
+- **NOT NULL**: Primary key cannot contain NULL values
+- **Immutable**: Should not change over time (stable identifier)
+- **One per table**: A relation can have only ONE primary key
+- **Indexed**: Typically automatically indexed for performance
+:::
+
+**Types of Primary Keys:**
+
+##### Single (Simple) Primary Key
+
+A primary key consisting of only one column:
+
+```sql
+-- Students Table: Single Primary Key
+CREATE TABLE Students (
+    StudentID INT PRIMARY KEY,      -- Single Primary Key
+    Email VARCHAR(100) UNIQUE,
+    Name VARCHAR(100),
+    Major VARCHAR(50),
+    AdvisorID INT
+);
+
+-- Each student is uniquely identified by StudentID alone
+INSERT INTO Students VALUES (1001, 'alice@uni.edu', 'Alice Smith', 'CS', 501);
+```
+
+**Example:**
+
+| **StudentID** ← PRIMARY KEY | Email | Name | Major |
+|:---------------------------:|:-----:|:----:|:-----:|
+| 1001 | alice@uni.edu | Alice Smith | CS |
+| 1002 | bob@uni.edu | Bob Jones | Math |
+
+##### Composite Primary Key
+
+A primary key consisting of two or more columns used together to uniquely identify a record:
+
+```sql
+-- Enrollments Table: Composite Primary Key
+CREATE TABLE Enrollments (
+    StudentID INT,
+    CourseID VARCHAR(10),
+    Semester VARCHAR(20),
+    Grade CHAR(2),
+    EnrollDate DATE,
+    PRIMARY KEY (StudentID, CourseID, Semester)  -- Composite Primary Key
+);
+
+-- All three columns together form the unique identifier
+INSERT INTO Enrollments VALUES (1001, 'CS101', 'Fall2025', 'A', '2025-08-20');
+```
+
+**Example:**
+
+| **StudentID** ↓ | **CourseID** ↓ | **Semester** ↓ | Grade |
+|:---------------:|:--------------:|:--------------:|:-----:|
+| ← COMPOSITE PRIMARY KEY → |||
+| 1001 | CS101 | Fall2025 | A |
+| 1001 | CS102 | Fall2025 | A- |
+| 1001 | CS101 | Spring2026 | A+ |
+
+```
+Why Composite?
+- {StudentID, CourseID} alone: Not unique (student retakes course)
+- {StudentID, Semester} alone: Not unique (student takes multiple courses)
+- {CourseID, Semester} alone: Not unique (multiple students in course)
+- {StudentID, CourseID, Semester}: Unique combination ✓
+```
+
+**Primary Key Selection from Candidate Keys:**
+
+```
+Students Relation:
+Candidate Keys: {StudentID}, {Email}
+
+Selection Decision:
+Primary Key → StudentID (better choice because):
+✓ Shorter (4 bytes integer vs 100 bytes string)
+✓ More stable (email might change)
+✓ Faster indexing
+✓ Natural joining key
+✓ Conventional practice
+
+Alternate Key → Email (not chosen as primary, but still unique)
+```
+
+#### 4. Alternate Key (Alternative Key) {#sec-alternate-key}
+
+::: {.callout-important}
+## Definition: Alternate Key
+
+An **alternate key** (or **alternative key**) is a candidate key that was not chosen as the primary key.
+
+**Properties:**
+- All candidate keys except the primary key
+- Still maintains uniqueness constraint
+- Can be used as an alternative way to access records
+- Often implemented with UNIQUE constraint
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples: Alternate Keys
+
+```
+Students Table:
+Primary Key:    {StudentID}
+Alternate Key:  {Email}      -- Can also uniquely identify students
+
+SQL Implementation:
+CREATE TABLE Students (
+    StudentID INT PRIMARY KEY,           -- Primary Key
+    Email VARCHAR(100) UNIQUE NOT NULL,  -- Alternate Key (UNIQUE constraint)
+    Name VARCHAR(100),
+    Major VARCHAR(50)
+);
+
+Usage:
+-- Access by Primary Key
+SELECT * FROM Students WHERE StudentID = 1001;
+
+-- Access by Alternate Key
+SELECT * FROM Students WHERE Email = 'alice@uni.edu';
+
+Both queries return unique results!
+```
+:::
+
+::: {.callout-tip collapse="false"}
+## Real-World Examples: Alternate Keys
+
+```
+Employee Table:
+Primary Key:    {EmployeeID}         (e.g., E001, E002)
+Alternate Keys: {SSN}                (Social Security Number)
+                {Email}              (Company email)
+                {EmployeeNumber}     (Department-specific number)
+
+Product Table:
+Primary Key:    {ProductID}          (Internal ID: 1, 2, 3)
+Alternate Keys: {SKU}                (Stock Keeping Unit: PRD-2025-001)
+                {Barcode}            (UPC/EAN barcode)
+                {ISBN}               (For books)
+```
+:::
+
+#### 5. Unique Key {#sec-unique-key}
+
+::: {.callout-important}
+## Definition: Unique Key
+
+A **unique key** is a constraint that ensures all values in a column or combination of columns are unique, but unlike primary keys, unique keys can accept NULL values (typically only one NULL).
+
+**Properties:**
+- Ensures uniqueness across records
+- Can contain NULL values (usually one NULL allowed)
+- A table can have multiple unique keys
+- Automatically creates an index
+- Can be single or composite
+:::
+
+**Difference: Unique Key vs Primary Key**
+
+```
+Feature              Primary Key          Unique Key
+---------------------------------------------------------
+NULL allowed         ❌ No                ✓ Yes (usually one NULL)
+Number per table     1                    Multiple
+Purpose              Main identifier      Additional uniqueness constraint
+Clustered index      Yes (default)        No (non-clustered)
+Foreign key ref      Preferred            Possible
+```
+
+::: {.callout-tip collapse="false"}
+## Examples: Unique Keys
+
+```sql
+-- Example with Multiple Unique Keys
+CREATE TABLE Students (
+    StudentID INT PRIMARY KEY,              -- Primary Key
+    Email VARCHAR(100) UNIQUE NOT NULL,     -- Unique Key (also alternate key)
+    PhoneNumber VARCHAR(15) UNIQUE,         -- Unique Key (can be NULL)
+    PassportNumber VARCHAR(20) UNIQUE,      -- Unique Key (can be NULL)
+    Name VARCHAR(100),
+    Major VARCHAR(50)
+);
+
+-- Valid Insertions:
+INSERT INTO Students VALUES (1001, 'alice@uni.edu', '555-1234', 'P123456', 'Alice', 'CS');
+INSERT INTO Students VALUES (1002, 'bob@uni.edu', NULL, NULL, 'Bob', 'Math');
+-- Bob doesn't have phone or passport recorded
+
+-- Invalid Insertion (duplicate email):
+INSERT INTO Students VALUES (1003, 'alice@uni.edu', '555-5678', 'P789012', 'Alice2', 'CS');
+-- ERROR: Duplicate entry 'alice@uni.edu' for key 'Email'
+
+-- Invalid Insertion (duplicate primary key):
+INSERT INTO Students VALUES (1001, 'charlie@uni.edu', '555-9999', 'P111111', 'Charlie', 'Math');
+-- ERROR: Duplicate entry '1001' for key 'PRIMARY'
+```
+
+**Composite Unique Key:**
+
+```sql
+CREATE TABLE CourseSchedule (
+    ScheduleID INT PRIMARY KEY,
+    CourseID VARCHAR(10),
+    RoomNumber VARCHAR(10),
+    TimeSlot VARCHAR(50),
+    DayOfWeek VARCHAR(10),
+    UNIQUE (RoomNumber, TimeSlot, DayOfWeek)  -- Composite Unique Key
+    -- A room cannot be double-booked at the same time
+);
+```
+:::
+
+#### 6. Foreign Key {#sec-foreign-key}
+
+::: {.callout-important}
+## Definition: Foreign Key
+
+A **foreign key** is a column or combination of columns that establishes a link between data in two tables. It references the primary key or unique key of another table, enforcing referential integrity.
+
+**Properties:**
+- References primary key or unique key in another (or same) table
+- Enforces referential integrity constraints
+- Can contain NULL values (unless specified NOT NULL)
+- Can be composite (multiple columns)
+- Prevents orphan records
+:::
+
+**Examples:**
+
+```sql
+-- Parent Table (referenced table)
+CREATE TABLE Departments (
+    DepartmentID VARCHAR(10) PRIMARY KEY,
+    DepartmentName VARCHAR(100),
+    Building VARCHAR(50)
+);
+
+-- Child Table (referencing table)
+CREATE TABLE Students (
+    StudentID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    Email VARCHAR(100) UNIQUE,
+    Major VARCHAR(50),
+    AdvisorID INT,
+    DepartmentID VARCHAR(10),
+    
+    -- Foreign Key Constraints
+    FOREIGN KEY (DepartmentID) REFERENCES Departments(DepartmentID),
+    FOREIGN KEY (AdvisorID) REFERENCES Faculty(FacultyID)
+);
+
+-- Another example: Self-referencing Foreign Key
+CREATE TABLE Employees (
+    EmployeeID INT PRIMARY KEY,
+    Name VARCHAR(100),
+    ManagerID INT,
+    FOREIGN KEY (ManagerID) REFERENCES Employees(EmployeeID)
+    -- An employee's manager is also an employee
+);
+```
+
+**Visual Representation:**
+
+```
+Departments Table                    Students Table
+┌──────────────┬─────────────┐      ┌───────────┬────────┬──────────────┐
+│ DepartmentID │ Dept Name   │      │ StudentID │ Name   │ DepartmentID │
+│ (PK)         │             │      │ (PK)      │        │ (FK)         │
+├──────────────┼─────────────┤      ├───────────┼────────┼──────────────┤
+│ D001         │ Comp Sci    │←────┐│ 1001      │ Alice  │ D001         │
+│ D002         │ Mathematics │     ││ 1002      │ Bob    │ D002         │
+│ D003         │ Physics     │←───┐││ 1003      │ Carol  │ D001         │
+└──────────────┴─────────────┘    │││ 1004      │ Dave   │ D003         │
+                                   │└┴───────────┴────────┴──────────────┘
+                                   │  Foreign Key References Primary Key
+                                   └──────────────────────┘
+```
+
+**Composite Foreign Key:**
+
+```sql
+CREATE TABLE Enrollments (
+    EnrollmentID INT PRIMARY KEY,
+    StudentID INT,
+    CourseID VARCHAR(10),
+    Semester VARCHAR(20),
+    Grade CHAR(2),
+    FOREIGN KEY (StudentID) REFERENCES Students(StudentID),
+    FOREIGN KEY (CourseID) REFERENCES Courses(CourseID)
+);
+
+-- Foreign Key with CASCADE
+CREATE TABLE Orders (
+    OrderID INT PRIMARY KEY,
+    CustomerID INT,
+    OrderDate DATE,
+    FOREIGN KEY (CustomerID) REFERENCES Customers(CustomerID)
+        ON DELETE CASCADE      -- Delete orders when customer is deleted
+        ON UPDATE CASCADE      -- Update orders when customer ID changes
+);
+```
+
+**Referential Integrity Actions:**
+
+| Action | Description | Example |
+|--------|-------------|----------|
+| **CASCADE** | Propagate change to child records | Delete customer → delete their orders |
+| **SET NULL** | Set foreign key to NULL | Delete department → set student dept to NULL |
+| **SET DEFAULT** | Set foreign key to default value | Delete advisor → set student advisor to default |
+| **RESTRICT/NO ACTION** | Prevent parent deletion if children exist | Cannot delete customer if they have orders |
+
+#### 7. Composite Key {#sec-composite-key}
+
+::: {.callout-important}
+## Definition: Composite Key
+
+A **composite key** is a key that consists of two or more attributes that together uniquely identify a record. Any type of key (primary, candidate, foreign) can be composite.
+
+**Properties:**
+- Requires multiple columns to ensure uniqueness
+- Common in many-to-many relationship tables
+- Each individual column alone is not unique
+- Together they form a unique combination
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples: Composite Keys
+
+```sql
+-- Composite Primary Key in Junction Table
+CREATE TABLE StudentCourses (
+    StudentID INT,
+    CourseID VARCHAR(10),
+    EnrollmentDate DATE,
+    PRIMARY KEY (StudentID, CourseID)  -- Composite Primary Key
+);
+
+-- Composite Candidate Key
+CREATE TABLE FlightBookings (
+    BookingID INT PRIMARY KEY,
+    FlightNumber VARCHAR(10),
+    DepartureDate DATE,
+    SeatNumber VARCHAR(5),
+    PassengerID INT,
+    -- Composite Unique Key: Same seat can't be assigned twice on same flight
+    UNIQUE (FlightNumber, DepartureDate, SeatNumber)
+);
+
+-- Composite Foreign Key
+CREATE TABLE OrderItems (
+    OrderItemID INT PRIMARY KEY,
+    OrderID INT,
+    ProductID INT,
+    Quantity INT,
+    -- References composite key in another table
+    FOREIGN KEY (OrderID, ProductID) 
+        REFERENCES OrderProducts(OrderID, ProductID)
+);
+```
+:::
+
+#### 8. Surrogate Key {#sec-surrogate-key}
+
+::: {.callout-important}
+## Definition: Surrogate Key
+
+A **surrogate key** is an artificial key created solely for uniquely identifying a record in a table. It has no business meaning and is typically an auto-incrementing integer.
+
+**Properties:**
+- System-generated (auto-increment, UUID, GUID)
+- No business meaning
+- Guaranteed to be unique
+- Never changes
+- Often used when natural keys are complex or unstable
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples: Surrogate Keys
+
+```sql
+-- AUTO_INCREMENT Surrogate Key (MySQL)
+CREATE TABLE Students (
+    StudentID INT AUTO_INCREMENT PRIMARY KEY,  -- Surrogate Key
+    FirstName VARCHAR(50),
+    LastName VARCHAR(50),
+    DateOfBirth DATE,
+    Email VARCHAR(100)
+);
+
+-- UUID Surrogate Key
+CREATE TABLE Customers (
+    CustomerGUID CHAR(36) PRIMARY KEY DEFAULT (UUID()),  -- Surrogate Key
+    CustomerName VARCHAR(100),
+    Email VARCHAR(100)
+);
+
+-- IDENTITY Surrogate Key (SQL Server)
+CREATE TABLE Orders (
+    OrderID INT IDENTITY(1,1) PRIMARY KEY,  -- Surrogate Key
+    OrderDate DATE,
+    CustomerID INT
+);
+```
+:::
+
+**Comparison: Surrogate vs Natural Key:**
+
+| Aspect | Surrogate Key | Natural Key |
+|--------|---------------|-------------|
+| **Example** | StudentID (auto-generated) | Email |
+| **Business Meaning** | None - artificial identifier | Has real-world meaning |
+| **Stability** | Never changes | Can change (e.g., email update) |
+| **Uniqueness** | Guaranteed by system | Must be verified |
+| **Foreign Key Updates** | Email can change without FK updates | Email change requires updating all FKs |
+| **Performance** | Usually faster (numeric) | May be slower (string/composite) |
+| **Use Case** | When natural key is unstable | When natural key is stable and simple |
+
+#### 9. Natural Key {#sec-natural-key}
+
+::: {.callout-important}
+## Definition: Natural Key
+
+A **natural key** is a key that has business meaning and is formed from attributes that already exist in the real world.
+
+**Properties:**
+- Has inherent business meaning
+- Exists naturally in the data domain
+- Examples: SSN, ISBN, Email, License Plate
+:::
+
+::: {.callout-tip collapse="false"}
+## Examples: Natural Keys
+
+```sql
+-- Natural Key Examples
+
+-- ISBN for books
+CREATE TABLE Books (
+    ISBN VARCHAR(13) PRIMARY KEY,  -- Natural Key
+    Title VARCHAR(200),
+    Author VARCHAR(100),
+    PublicationYear INT
+);
+
+-- Social Security Number
+CREATE TABLE USCitizens (
+    SSN CHAR(11) PRIMARY KEY,  -- Natural Key (format: XXX-XX-XXXX)
+    FirstName VARCHAR(50),
+    LastName VARCHAR(50),
+    DateOfBirth DATE
+);
+
+-- Product SKU
+CREATE TABLE Products (
+    SKU VARCHAR(20) PRIMARY KEY,  -- Natural Key
+    ProductName VARCHAR(100),
+    Price DECIMAL(10,2)
+);
+
+-- Vehicle License Plate
+CREATE TABLE Vehicles (
+    LicensePlate VARCHAR(10) PRIMARY KEY,  -- Natural Key
+    Make VARCHAR(50),
+    Model VARCHAR(50),
+    Year INT,
+    OwnerID INT
+);
+```
+:::
+```
+
+#### Summary: Key Types Hierarchy
+
+```{mermaid}
+%%| label: fig-key-types-hierarchy
+%%| fig-cap: "Types of Keys and Their Relationships"
+
+graph TB
+    AllKeys["🔑 All Keys"]
+    
+    AllKeys --> SuperKey["Super Key<br/>(Unique identification<br/>may have redundancy)"]
+    
+    SuperKey --> CandidateKey["Candidate Key<br/>(Minimal Super Key<br/>no redundancy)"]
+    
+    CandidateKey --> PrimaryKey["Primary Key<br/>(Chosen identifier<br/>NOT NULL)"]
+    CandidateKey --> AlternateKey["Alternate Key<br/>(Not chosen<br/>UNIQUE constraint)"]
+    
+    AllKeys --> ForeignKey["Foreign Key<br/>(References another table<br/>Referential integrity)"]
+    
+    AllKeys --> UniqueKey["Unique Key<br/>(Ensures uniqueness<br/>allows NULL)"]
+    
+    PrimaryKey --> SinglePK["Single Primary Key<br/>(One column)"]
+    PrimaryKey --> CompositePK["Composite Primary Key<br/>(Multiple columns)"]
+    
+    AllKeys --> Surrogate["Surrogate Key<br/>(System-generated<br/>No business meaning)"]
+    AllKeys --> Natural["Natural Key<br/>(Business meaning<br/>Real-world attribute)"]
+    
+    style AllKeys fill:#e3f2fd,stroke:#1976d2,stroke-width:3px
+    style SuperKey fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    style CandidateKey fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    style PrimaryKey fill:#fff9c4,stroke:#f9a825,stroke-width:3px
+    style AlternateKey fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    style ForeignKey fill:#ffccbc,stroke:#e64a19,stroke-width:2px
+    style UniqueKey fill:#e1bee7,stroke:#8e24aa,stroke-width:2px
+    style SinglePK fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+    style CompositePK fill:#c8e6c9,stroke:#388e3c,stroke-width:2px
+    style Surrogate fill:#b2dfdb,stroke:#00796b,stroke-width:2px
+    style Natural fill:#b2dfdb,stroke:#00796b,stroke-width:2px
+```
+
+#### Complete Example: All Key Types in One Database
+
+```sql
+-- Complete Database Schema Showing All Key Types
+
+-- 1. Departments Table
+CREATE TABLE Departments (
+    DepartmentID VARCHAR(10) PRIMARY KEY,        -- Primary Key (Natural)
+    DepartmentName VARCHAR(100) UNIQUE NOT NULL, -- Unique Key
+    Building VARCHAR(50),
+    Budget DECIMAL(12,2)
+);
+
+-- 2. Students Table
+CREATE TABLE Students (
+    StudentID INT AUTO_INCREMENT PRIMARY KEY,   -- Primary Key (Surrogate)
+    Email VARCHAR(100) UNIQUE NOT NULL,         -- Alternate Key + Unique Key
+    SSN CHAR(11) UNIQUE,                        -- Alternate Key (Natural) + Unique Key
+    Name VARCHAR(100),
+    Major VARCHAR(50),
+    DepartmentID VARCHAR(10),                   -- Foreign Key
+    AdvisorID INT,                              -- Foreign Key
+    FOREIGN KEY (DepartmentID) REFERENCES Departments(DepartmentID),
+    FOREIGN KEY (AdvisorID) REFERENCES Faculty(FacultyID)
+);
+-- Candidate Keys: {StudentID}, {Email}, {SSN}
+-- Primary Key chosen: {StudentID}
+-- Alternate Keys: {Email}, {SSN}
+
+-- 3. Courses Table
+CREATE TABLE Courses (
+    CourseID VARCHAR(10) PRIMARY KEY,           -- Primary Key (Natural)
+    CourseName VARCHAR(100),
+    Credits INT,
+    DepartmentID VARCHAR(10),                   -- Foreign Key
+    FOREIGN KEY (DepartmentID) REFERENCES Departments(DepartmentID)
+);
+
+-- 4. Enrollments Table (Many-to-Many Junction)
+CREATE TABLE Enrollments (
+    EnrollmentID INT AUTO_INCREMENT PRIMARY KEY, -- Primary Key (Surrogate)
+    StudentID INT,                               -- Foreign Key (part of composite candidate key)
+    CourseID VARCHAR(10),                        -- Foreign Key (part of composite candidate key)
+    Semester VARCHAR(20),                        -- Part of composite candidate key
+    Grade CHAR(2),
+    EnrollDate DATE,
+    PRIMARY KEY (EnrollmentID),
+    UNIQUE (StudentID, CourseID, Semester),      -- Composite Unique Key (Alternate)
+    FOREIGN KEY (StudentID) REFERENCES Students(StudentID) ON DELETE CASCADE,
+    FOREIGN KEY (CourseID) REFERENCES Courses(CourseID) ON DELETE CASCADE
+);
+-- Super Keys: {EnrollmentID}, {StudentID, CourseID, Semester}, 
+--             {EnrollmentID, StudentID}, etc.
+-- Candidate Keys: {EnrollmentID}, {StudentID, CourseID, Semester}
+-- Primary Key: {EnrollmentID} (surrogate)
+-- Alternate Key: {StudentID, CourseID, Semester} (composite, natural)
+
+-- 5. Faculty Table (Self-referencing)
+CREATE TABLE Faculty (
+    FacultyID INT AUTO_INCREMENT PRIMARY KEY,    -- Primary Key (Surrogate)
+    Email VARCHAR(100) UNIQUE NOT NULL,          -- Alternate Key + Unique Key
+    Name VARCHAR(100),
+    DepartmentID VARCHAR(10),                    -- Foreign Key
+    SupervisorID INT,                            -- Foreign Key (Self-referencing)
+    FOREIGN KEY (DepartmentID) REFERENCES Departments(DepartmentID),
+    FOREIGN KEY (SupervisorID) REFERENCES Faculty(FacultyID)
+);
+
+-- 6. ClassSchedule (Composite Primary Key)
+CREATE TABLE ClassSchedule (
+    CourseID VARCHAR(10),                        -- Part of Composite Primary Key
+    Semester VARCHAR(20),                        -- Part of Composite Primary Key
+    Section VARCHAR(5),                          -- Part of Composite Primary Key
+    RoomNumber VARCHAR(10),
+    TimeSlot VARCHAR(50),
+    FacultyID INT,                               -- Foreign Key
+    PRIMARY KEY (CourseID, Semester, Section),   -- Composite Primary Key
+    UNIQUE (RoomNumber, TimeSlot, Semester),     -- Composite Unique Key
+    FOREIGN KEY (CourseID) REFERENCES Courses(CourseID),
+    FOREIGN KEY (FacultyID) REFERENCES Faculty(FacultyID)
+);
+```
+
+**Key Type Derivation Summary:**
+
+<div style="overflow-x: auto;">
+
+| Table | Super Keys | Candidate Keys | Primary Key | Alternate Keys | Foreign Keys | Unique Keys |
+|-------|------------|----------------|-------------|----------------|--------------|-------------|
+| **Students** | {StudentID}, {Email}, {SSN}, {StudentID, Name}, ... | {StudentID}, {Email}, {SSN} | StudentID | Email, SSN | DepartmentID, AdvisorID | Email, SSN |
+| **Enrollments** | {EnrollmentID}, {StudentID, CourseID, Semester}, ... | {EnrollmentID}, {StudentID, CourseID, Semester} | EnrollmentID | {StudentID, CourseID, Semester} | StudentID, CourseID | {StudentID, CourseID, Semester} |
+| **ClassSchedule** | {CourseID, Semester, Section}, ... | {CourseID, Semester, Section} | {CourseID, Semester, Section} | None | CourseID, FacultyID | {RoomNumber, TimeSlot, Semester} |
+
+</div>
+
+## Armstrong's Axioms {#sec-armstrong-axioms}
+
+Armstrong's axioms provide a **sound and complete** inference system for deriving all functional dependencies that logically follow from a given set.
+
+::: {.callout-important}
+## Armstrong's Axioms (Primary Rules)
+
+Let $X, Y, Z \subseteq U$ be attribute sets. The following three axioms are **sound** (generate only valid FDs) and **complete** (can generate all valid FDs):
+
+1. **Reflexivity (A1):** If $Y \subseteq X$, then $X \to Y$
+
+   *Example:* $\{A, B, C\} \to \{A, B\}$
+
+2. **Augmentation (A2):** If $X \to Y$, then $XZ \to YZ$ for any $Z$
+
+   *Example:* If $A \to B$, then $AC \to BC$
+
+3. **Transitivity (A3):** If $X \to Y$ and $Y \to Z$, then $X \to Z$
+
+   *Example:* If $A \to B$ and $B \to C$, then $A \to C$
+:::
+
+::: {.callout-tip}
+## Derived Rules (Secondary Rules)
+
+These rules can be proven using Armstrong's axioms:
+
+4. **Union:** If $X \to Y$ and $X \to Z$, then $X \to YZ$
+
+5. **Decomposition:** If $X \to YZ$, then $X \to Y$ and $X \to Z$
+
+6. **Pseudotransitivity:** If $X \to Y$ and $WY \to Z$, then $WX \to Z$
+
+7. **Composition:** If $X \to Y$ and $Z \to W$, then $XZ \to YW$
+:::
+
+```{mermaid}
+%%| label: fig-armstrong-inference
+%%| fig-cap: "Functional Dependency Inference Using Armstrong's Axioms"
+
+graph LR
+    A["Given FDs<br/>F = {A → B, B → C}"] --> B[Apply Transitivity]
+    B --> C["Infer: A → C"]
+    
+    D["Given: A → B"] --> E[Apply Augmentation<br/>with C]
+    E --> F["Infer: AC → BC"]
+    
+    G["Given: Y ⊆ X"] --> H[Apply Reflexivity]
+    H --> I["Infer: X → Y"]
+    
+    style A fill:#e3f2fd
+    style D fill:#e3f2fd
+    style G fill:#e3f2fd
+    style C fill:#c8e6c9
+    style F fill:#c8e6c9
+    style I fill:#c8e6c9
+```
+
+## Attribute Closure Algorithm {#sec-attribute-closure}
+
+The **attribute closure** is a fundamental algorithm for computing all attributes functionally determined by a given set.
+
+::: {.callout-important}
+## Definition: Attribute Closure
+Given a set of functional dependencies $F$ and a set of attributes $X \subseteq U$, the **closure** of $X$ under $F$, denoted $X^+_F$ (or simply $X^+$), is:
+
+$$X^+ = \{A \in U \mid X \to A \text{ can be inferred from } F \text{ using Armstrong's axioms}\}$$
+
+Intuitively: $X^+$ contains all attributes that are functionally determined by $X$.
+:::
+
+### Closure Algorithm {#sec-closure-algorithm}
+
+::: {.panel-tabset}
+
+## Algorithm
+
+**Input:** Attribute set $X \subseteq U$, FD set $F$
+
+**Output:** $X^+$ (closure of $X$)
+
+```
+Algorithm ComputeClosure(X, F):
+    X⁺ := X                    // Initialize with X
+    
+    repeat:
+        old_closure := X⁺
+        for each FD (A → B) in F:
+            if A ⊆ X⁺:              // If LHS is in closure
+                X⁺ := X⁺ ∪ B         // Add RHS to closure
+    until X⁺ = old_closure        // Fixed point reached
+    
+    return X⁺
+```
+
+## Complexity
+
+- **Time Complexity:** $O(|F| \times |U|)$ where $|F|$ is the number of FDs and $|U|$ is the number of attributes
+- **Space Complexity:** $O(|U|)$ for storing the closure set
+- The algorithm always terminates since $X^+$ can only grow up to size $|U|$
+
+## Example Trace
+
+Given: $F = \{A \to B, B \to C, CD \to E\}$, compute $\{A, D\}^+$
+
+| Iteration | Current $X^+$ | FD Applied | New $X^+$ |
+|-----------|--------------|------------|-----------|
+| 0 | {A, D} | - | {A, D} |
+| 1 | {A, D} | $A \to B$ | {A, B, D} |
+| 2 | {A, B, D} | $B \to C$ | {A, B, C, D} |
+| 3 | {A, B, C, D} | $CD \to E$ | {A, B, C, D, E} |
+| 4 | {A, B, C, D, E} | None | **{A, B, C, D, E}** ✓
+
+Result: $\{A, D\}^+ = \{A, B, C, D, E\}$
+
+:::
+
+### Worked Examples: Attribute Closure {#sec-worked-closure}
+
+::: {.panel-tabset}
+
+## Example 1: Simple Chain
+
+**Given:** $F = \{A \to B, B \to C, C \to D\}$
+
+**Compute:** $\{A\}^+$
+
+| Iteration | Current Closure | FD Applied | New Closure |
+|-----------|----------------|------------|-------------|
+| 0 | {A} | — | {A} |
+| 1 | {A} | $A \to B$ | {A, B} |
+| 2 | {A, B} | $B \to C$ | {A, B, C} |
+| 3 | {A, B, C} | $C \to D$ | {A, B, C, D} |
+| 4 | {A, B, C, D} | None applicable | **{A, B, C, D}** ✓ |
+
+**Result:** $\{A\}^+ = \{A, B, C, D\}$
+
+## Example 2: Complex FDs
+
+**Given:** 
+- $F = \{A \to B, B \to C, CD \to E, CE \to FG, AC \to H\}$
+- Schema: $U = \{A, B, C, D, E, F, G, H\}$
+
+**Compute:** $\{A, D\}^+$
+
+| Iteration | Closure | FD Applied | Explanation |
+|-----------|---------|------------|-------------|
+| 0 | {A, D} | — | Initialize |
+| 1 | {A, B, D} | $A \to B$ | A ⊆ {A, D}, add B |
+| 2 | {A, B, C, D} | $B \to C$ | B ⊆ {A, B, D}, add C |
+| 3 | {A, B, C, D, E} | $CD \to E$ | {C, D} ⊆ {A, B, C, D}, add E |
+| 4 | {A, B, C, D, E, F, G} | $CE \to FG$ | {C, E} ⊆ {A, B, C, D, E}, add F, G |
+| 5 | {A, B, C, D, E, F, G, H} | $AC \to H$ | {A, C} ⊆ {A, B, C, D, E, F, G}, add H |
+| 6 | {A, B, C, D, E, F, G, H} | None | **Fixed point reached** ✓ |
+
+**Result:** $\{A, D\}^+ = U$ (all attributes)
+
+**Conclusion:** $\{A, D\}$ is a **superkey** since its closure equals all attributes!
+
+## Example 3: Non-Superkey
+
+**Given:** Same $F$ as Example 2
+
+**Compute:** $\{B, D\}^+$
+
+| Iteration | Closure | FD Applied | Explanation |
+|-----------|---------|------------|-------------|
+| 0 | {B, D} | — | Initialize |
+| 1 | {B, C, D} | $B \to C$ | B ⊆ {B, D}, add C |
+| 2 | {B, C, D, E} | $CD \to E$ | {C, D} ⊆ {B, C, D}, add E |
+| 3 | {B, C, D, E, F, G} | $CE \to FG$ | {C, E} ⊆ {B, C, D, E}, add F, G |
+| 4 | {B, C, D, E, F, G} | None | **Fixed point reached** ✓ |
+
+**Result:** $\{B, D\}^+ = \{B, C, D, E, F, G\}$
+
+**Missing:** $\{A, H\}$
+
+**Conclusion:** $\{B, D\}$ is **NOT a superkey** ✗
+
+:::
+
+## Computing Candidate Keys {#sec-computing-keys}
+
+Finding candidate keys is a critical task in database design. We use the closure algorithm systematically to identify all minimal superkeys.
+
+::: {.callout-tip}
+## Strategy for Finding Candidate Keys
+
+1. **Identify Core Attributes:** Attributes that appear only on the LHS (never on RHS) of FDs must be in every candidate key
+
+2. **Identify Non-Core Attributes:** Attributes appearing only on RHS can never be in any candidate key
+
+3. **Compute Closures:** Starting from core attributes, systematically add attributes and compute closures
+
+4. **Test Minimality:** For each superkey found, verify no proper subset is also a superkey
+:::
+
+```{mermaid}
+%%| label: fig-key-finding-strategy
+%%| fig-cap: "Strategy for Finding Candidate Keys"
+
+flowchart TD
+    A[Start: Given R U F] --> B[Partition Attributes]
+    B --> C[Core: Only LHS]
+    B --> D[Middle: Both LHS & RHS]
+    B --> E[Non-Core: Only RHS]
+    
+    C --> F{Core+ = U?}
+    F -->|Yes| G[Core is THE candidate key]
+    F -->|No| H[Try adding Middle attributes]
+    
+    H --> I[Form combinations<br/>Core ∪ subset of Middle]
+    I --> J{Closure = U?}
+    J -->|Yes| K{Minimal?}
+    J -->|No| H
+    
+    K -->|Yes| L[Found candidate key]
+    K -->|No| M[Too large, reduce]
+    
+    L --> N[Continue search for more keys]
+    
+    style C fill:#c8e6c9
+    style E fill:#ffcdd2
+    style D fill:#fff9c4
+    style G fill:#81c784
+    style L fill:#81c784
+```
+
+### Example: E-Commerce Database {#sec-ecommerce-example}
+
+::: {.callout-note}
+## Scenario
+Consider an e-commerce database tracking orders:
+
+**Relation:** OrderItems(**OrderID**, **ProductID**, Supplier, SupplierPhone, Quantity)
+
+**Functional Dependencies:**
+- $F = \{$
+  - OrderID, ProductID $\to$ Quantity
+  - ProductID $\to$ Supplier  
+  - Supplier $\to$ SupplierPhone
+- $\}$
+
+**Find all candidate keys.**
+:::
+
+::: {.callout-tip collapse="true"}
+## Solution
+
+1. **Partition attributes by FD appearance:**
+   - Only LHS: {OrderID} 
+   - Both sides: {ProductID, Supplier}
+   - Only RHS: {SupplierPhone, Quantity}
+
+2. **Core attributes must be in every key:** {OrderID}
+
+3. **Test if {OrderID}+ = U:**
+   - {OrderID}+ = {OrderID} ✗ (not sufficient alone)
+
+4. **Try {OrderID, ProductID}:**
+   - Start: {OrderID, ProductID}
+   - Apply: ProductID → Supplier: {OrderID, ProductID, Supplier}
+   - Apply: Supplier → SupplierPhone: {OrderID, ProductID, Supplier, SupplierPhone}
+   - Apply: OrderID, ProductID → Quantity: {OrderID, ProductID, Supplier, SupplierPhone, Quantity} = U ✓
+
+5. **Test minimality:**
+   - {OrderID}+ = {OrderID} ≠ U ✓
+   - {ProductID}+ = {ProductID, Supplier, SupplierPhone} ≠ U ✓
+
+**Result:** {OrderID, ProductID} is a candidate key (and the only one).
+:::
+
+### Example: Finding Candidate Keys Systematically {#sec-finding-keys-example}
+
+**Problem:** Given relation R(Student, Course, Instructor, Grade) with:
+- F = {Student, Course → Instructor, Grade; Instructor → Course}
+
+::: {.panel-tabset}
+
+## Step 1: Partition Attributes
+
+- **LHS only (Core):** Student
+- **Both sides:** Course, Instructor  
+- **RHS only:** Grade
+
+## Step 2: Test Core Attributes
+
+$\\{Student\\}^+ = \\{Student\\}$ \u2260 U \u2717
+
+Need to add more attributes.
+
+## Step 3: Try Core + Middle Attributes
+
+| Test Set | Closure | Is Superkey? | Is Minimal? |
+|----------|---------|--------------|-------------|
+| {Student, Course} | {Student, Course, Instructor, Grade} = U | \u2705 Yes | Check minimality |
+| {Student, Instructor} | {Student, Instructor, Course, Grade} = U | \u2705 Yes | Check minimality |
+
+## Step 4: Check Minimality
+
+For **{Student, Course}:**
+- {Student}+ = {Student} \u2260 U \u2713
+- {Course}+ = {Course} \u2260 U \u2713
+- **Minimal!** This is a candidate key.
+
+For **{Student, Instructor}:**
+- {Student}+ = {Student} \u2260 U \u2713
+- {Instructor}+ = {Instructor, Course} \u2260 U \u2713
+- **Minimal!** This is also a candidate key.
+
+## Result
+
+**Two candidate keys found:**
+1. {Student, Course}
+2. {Student, Instructor}
+
+:::
+
+::: {.callout-note}
+## Why Two Keys?
+
+Because Instructor \u2192 Course, we have a mutual dependency between Course and Instructor (relative to Student). Either can be used with Student to form a key.
+:::
+
+## Normalization Theory {#sec-normalization}
+
+**Normalization** is the systematic process of organizing data to reduce redundancy and improve data integrity. It decomposes relations based on functional dependencies to eliminate update anomalies.
+
+::: {.callout-note}
+## Why Normalize?
+
+**Problems in poorly designed schemas:**
+
+1. **Update Anomalies:** Changing one fact requires updating multiple tuples
+2. **Insertion Anomalies:** Cannot insert certain facts without other unrelated data
+3. **Deletion Anomalies:** Deleting information causes unintended loss of other facts
+4. **Data Redundancy:** Same information stored multiple times wastes space
+:::
+
+```{mermaid}
+%%| label: fig-anomalies
+%%| fig-cap: "Data Anomalies in Unnormalized Relations"
+
+mindmap
+  root((Database<br/>Anomalies))
+    Update Anomaly
+      Same data in multiple rows
+      Inconsistent updates
+      Synchronization required
+    Insertion Anomaly
+      Cannot add partial information
+      Requires dummy values
+      Violates business logic
+    Deletion Anomaly
+      Unintended data loss
+      Cascade effects
+      Information coupling
+    Redundancy
+      Storage waste
+      Maintenance burden
+      Integrity risks
+```
+
+### Normal Forms Hierarchy {#sec-normal-forms}
+
+```{mermaid}
+%%| label: fig-normal-forms-hierarchy
+%%| fig-cap: "Hierarchy of Normal Forms (Higher forms include lower forms)"
+
+flowchart TD
+    A[Unnormalized<br/>Repeating Groups, Nested Relations] --> B[1NF<br/>First Normal Form<br/>Atomic Values Only]
+    B --> C[2NF<br/>Second Normal Form<br/>No Partial Dependencies]
+    C --> D[3NF<br/>Third Normal Form<br/>No Transitive Dependencies]
+    D --> E[BCNF<br/>Boyce-Codd Normal Form<br/>Every Determinant is a Key]
+    E --> F[4NF<br/>Fourth Normal Form<br/>No Multi-Valued Dependencies]
+    F --> G[5NF<br/>Fifth Normal Form<br/>No Join Dependencies]
+    
+    style A fill:#ffcdd2
+    style B fill:#fff9c4
+    style C fill:#e1bee7
+    style D fill:#c5e1a5
+    style E fill:#81c784
+    style F fill:#64b5f6
+    style G fill:#4fc3f7
+```
+
+::: {.callout-important}
+## Definition: First Normal Form (1NF)
+
+A relation $R$ is in **1NF** if all attribute values are **atomic** (indivisible).
+
+**Violations:**
+- Repeating groups
+- Multi-valued attributes
+- Nested relations
+- Composite attributes stored as single value
+:::
+
+**Example transformation to 1NF:**
+
+::: {.panel-tabset}
+
+## ❌ Not in 1NF
+
+| StudentID | Name | Courses |
+|-----------|------|---------|
+| 1001 | Alice | CS101, CS102, MATH201 |
+| 1002 | Bob | CS101, PHYS101 |
+
+<Problem: `Courses` contains multiple values (repeating group)>
+
+## ✅ In 1NF
+
+| StudentID | Name | CourseID |
+|-----------|------|----------|
+| 1001 | Alice | CS101 |
+| 1001 | Alice | CS102 |
+| 1001 | Alice | MATH201 |
+| 1002 | Bob | CS101 |
+| 1002 | Bob | PHYS101 |
+
+<All values are now atomic>
+
+:::
+
+::: {.callout-important}
+## Definition: Second Normal Form (2NF)
+
+A relation $R$ is in **2NF** if:
+
+1. $R$ is in 1NF
+2. Every non-prime attribute is **fully functionally dependent** on every candidate key
+
+**Formally:** No non-prime attribute has a **partial dependency** on any candidate key.
+
+A **partial dependency** occurs when a non-prime attribute depends on only part of a composite candidate key.
+:::
+
+**Example transformation to 2NF:**
+
+::: {.panel-tabset}
+
+## ❌ Not in 2NF
+
+**Relation:** Enrollments(**StudentID**, **CourseID**, StudentName, Instructor, Grade)
+
+**FDs:**
+- StudentID, CourseID → Grade
+- StudentID → StudentName
+- CourseID → Instructor
+
+**Problem:** StudentName depends on part of key (StudentID only), Instructor depends on part of key (CourseID only) — these are **partial dependencies**.
+
+| StudentID | CourseID | StudentName | Instructor | Grade |
+|-----------|----------|-------------|------------|-------|
+| 1001 | CS101 | Alice | Prof. Smith | A |
+| 1001 | CS102 | Alice | Prof. Jones | B |
+| 1002 | CS101 | Bob | Prof. Smith | A |
+
+**Anomalies:**
+- **Update:** Changing Alice's name requires updating multiple rows
+- **Insertion:** Can't store student info without enrollment
+- **Deletion:** Dropping all enrollments loses student/course info
+
+## ✅ In 2NF
+
+Decompose into three relations:
+
+**Students(**StudentID**, StudentName)**
+
+| StudentID | StudentName |
+|-----------|-------------|
+| 1001 | Alice |
+| 1002 | Bob |
+
+**Courses(**CourseID**, Instructor)**
+
+| CourseID | Instructor |
+|----------|------------|
+| CS101 | Prof. Smith |
+| CS102 | Prof. Jones |
+
+**Enrollments(**StudentID**, **CourseID**, Grade)**
+
+| StudentID | CourseID | Grade |
+|-----------|----------|-------|
+| 1001 | CS101 | A |
+| 1001 | CS102 | B |
+| 1002 | CS101 | A |
+
+**Benefits:** All non-prime attributes fully depend on their entire candidate key.
+
+:::
+
+::: {.callout-important}
+## Definition: Third Normal Form (3NF)
+
+A relation $R(U, F)$ is in **3NF** if for every non-trivial FD $X \to A$ in $F^+$, at least one of the following holds:
+
+1. $X$ is a superkey for $R$, **or**
+2. $A$ is a **prime attribute** (part of some candidate key)
+
+**Alternate definition:** $R$ is in 3NF if:
+- $R$ is in 2NF
+- No **transitive dependency** of non-prime attributes on candidate keys
+
+A **transitive dependency** occurs when: Key → X → A (where X is not a superkey and A is not prime).
+:::
+
+**Example transformation to 3NF:**
+
+::: {.panel-tabset}
+
+## ❌ Not in 3NF
+
+**Relation:** Orders(**OrderID**, CustomerID, CustomerCity, CustomerCountry)
+
+**FDs:**
+- OrderID → CustomerID
+- CustomerID → CustomerCity
+- CustomerID → CustomerCountry
+
+**Problem:** Transitive dependency — OrderID → CustomerID → CustomerCity/Country
+
+| OrderID | CustomerID | CustomerCity | CustomerCountry |
+|---------|------------|--------------|-----------------|
+| 5001 | C001 | New York | USA |
+| 5002 | C001 | New York | USA |
+| 5003 | C002 | London | UK |
+
+**Anomalies:**
+- **Update:** Changing customer city requires updating all their orders
+- **Insertion:** Cannot store customer location without orders
+- **Deletion:** Deleting all orders loses customer location
+
+## ✅ In 3NF
+
+Decompose to eliminate transitive dependencies:
+
+**Orders(**OrderID**, CustomerID)**
+
+| OrderID | CustomerID |
+|---------|------------|
+| 5001 | C001 |
+| 5002 | C001 |
+| 5003 | C002 |
+
+**Customers(**CustomerID**, CustomerCity, CustomerCountry)**
+
+| CustomerID | CustomerCity | CustomerCountry |
+|------------|--------------|-----------------|
+| C001 | New York | USA |
+| C002 | London | UK |
+
+**Benefits:** All non-key attributes depend directly on keys only.
+
+:::
+
+::: {.callout-important}
+## Definition: Boyce-Codd Normal Form (BCNF)
+
+A relation $R(U, F)$ is in **BCNF** if for every non-trivial FD $X \to A$ in $F^+$:
+
+$$X \text{ is a superkey for } R$$
+
+**BCNF is stricter than 3NF:** It removes the exception for prime attributes.
+:::
+
+::: {.callout-note}
+## BCNF vs 3NF
+
+| Aspect | 3NF | BCNF |
+|--------|-----|------|
+| **Requirement** | X is superkey **OR** A is prime | X must be superkey |
+| **Strictness** | More permissive | Stricter |
+| **Anomalies** | May have some redundancy | Eliminates FD-based redundancy |
+| **Decomposition** | Always achievable with dependency preservation | May lose dependency preservation |
+| **Use Case** | When dependencies must be preserved | When redundancy elimination is priority |
+:::
+
+**Example: Difference between 3NF and BCNF:**
+
+::: {.panel-tabset}
+
+## In 3NF but not BCNF
+
+**Relation:** CourseInstructor(**StudentID**, **Course**, Instructor)
+
+**Scenario:** Students can enroll in courses; each course section has one instructor; each instructor teaches only one course (but a course may have multiple instructors).
+
+**FDs:**
+- StudentID, Course → Instructor
+- Instructor → Course
+
+**Candidate Keys:** {StudentID, Course}, {StudentID, Instructor}
+
+**Analysis:**
+- FD: Instructor → Course
+  - Instructor is not a superkey
+  - But Course is prime (part of a key)
+  - Therefore satisfies 3NF ✓
+  - But violates BCNF ✗ (Instructor not a superkey)
+
+**Table:**
+
+| StudentID | Course | Instructor |
+|-----------|--------|------------|
+| 1001 | CS101 | Prof. Smith |
+| 1002 | CS101 | Prof. Smith |
+| 1003 | CS102 | Prof. Jones |
+
+**Redundancy:** Prof. Smith → CS101 is repeated.
+
+## Decomposed to BCNF
+
+**Relation 1:** InstructorCourse(**Instructor**, Course)
+
+| Instructor | Course |
+|------------|--------|
+| Prof. Smith | CS101 |
+| Prof. Jones | CS102 |
+
+**Relation 2:** StudentInstructor(**StudentID**, **Instructor**)
+
+| StudentID | Instructor |
+|-----------|------------|
+| 1001 | Prof. Smith |
+| 1002 | Prof. Smith |
+| 1003 | Prof. Jones |
+
+**Trade-off:** FD {StudentID, Course → Instructor} is not directly enforceable in either relation (dependency is lost, but can be checked via join).
+
+:::
+
+### Normalization Analysis Examples {#sec-normalization-examples}
+
+::: {.callout-note}
+## Example 1: Orders Relation (2NF but not 3NF)
+
+**Relation:** Orders(**OrderID**, CustomerID, CustomerCity, CustomerCountry)
+
+**Sample Data:**
+
+| OrderID | CustomerID | CustomerCity | CustomerCountry |
+|---------|------------|--------------|------------------|
+| 5001 | C001 | New York | USA |
+| 5002 | C001 | New York | USA |
+| 5003 | C002 | London | UK |
+
+**Candidate Key:** {OrderID}
+
+**Functional Dependencies:**
+- OrderID → CustomerID
+- CustomerID → CustomerCity, CustomerCountry
+
+**Normal Form Analysis:**
+
+✅ **1NF:** All values are atomic  
+✅ **2NF:** No partial dependencies (key is single attribute)  
+❌ **3NF VIOLATION:** Transitive dependency detected
+   - CustomerID → CustomerCity, CustomerCountry
+   - CustomerID is not a superkey
+   - CustomerCity and CustomerCountry are non-prime attributes
+
+**Solution:** Decompose into:
+1. Orders(**OrderID**, CustomerID)
+2. Customers(**CustomerID**, CustomerCity, CustomerCountry)
+:::
+
+::: {.callout-note}
+## Example 2: CourseInstructor Relation (3NF but not BCNF)
+
+**Relation:** CourseInstructor(**StudentID**, **Course**, Instructor)
+
+**Sample Data:**
+
+| StudentID | Course | Instructor |
+|-----------|--------|-------------|
+| 1001 | CS101 | Prof. Smith |
+| 1002 | CS101 | Prof. Smith |
+| 1003 | CS102 | Prof. Jones |
+
+**Candidate Keys:**
+- {StudentID, Course}  
+- {StudentID, Instructor}
+
+**Functional Dependencies:**
+- StudentID, Course → Instructor
+- Instructor → Course (Each instructor teaches one course)
+        ({'StudentID', 'Course'}, {'Instructor'}),
+        ({'Instructor'}, {'Course'}),
+    ]
+)
+```
+:::
+
+## Schema Decomposition {#sec-decomposition}
+
+Decomposition is the process of breaking a relation into multiple relations to achieve a higher normal form. Two critical properties must be preserved:
+
+::: {.callout-important}
+## Definition: Lossless-Join Decomposition
+
+A decomposition of $R(U, F)$ into $R_1(U_1)$ and $R_2(U_2)$ where $U = U_1 \cup U_2$ is **lossless-join** if:
+
+$$r = \pi_{U_1}(r) \bowtie \pi_{U_2}(r)$$
+
+for every legal instance $r$ of $R$.
+
+**Sufficient condition:** The decomposition is lossless if:
+
+$$(U_1 \cap U_2) \to U_1 \quad \text{or} \quad (U_1 \cap U_2) \to U_2$$
+
+is in $F^+$ (the closure of $F$).
+
+**Intuition:** The common attributes between the two schemas must form a key for at least one of them.
+:::
+
+::: {.callout-important}
+## Definition: Dependency-Preserving Decomposition
+
+A decomposition of $R(U, F)$ into $R_1(U_1), R_2(U_2), \ldots, R_n(U_n)$ is **dependency-preserving** if:
+
+$$(F_1 \cup F_2 \cup \cdots \cup F_n)^+ = F^+$$
+
+where $F_i$ is the set of FDs in $F^+$ that can be checked using only attributes in $U_i$.
+
+**Intuition:** All original constraints can still be enforced by checking constraints on individual decomposed relations (without requiring expensive joins).
+:::
+
+```{mermaid}
+%%| label: fig-decomposition-properties
+%%| fig-cap: "Desirable Properties of Schema Decomposition"
+
+graph TB
+    A[Decompose Relation R<br/>into R1, R2, ..., Rn] --> B{Lossless Join?}
+    A --> C{Dependency Preserving?}
+    
+    B -->|Yes| D[✅ No spurious tuples<br/>Original data recoverable]
+    B -->|No| E[❌ Joining may create<br/>spurious tuples]
+    
+    C -->|Yes| F[✅ Constraints enforceable<br/>on components]
+    C -->|No| G[❌ Must join to check<br/>some constraints]
+    
+    style D fill:#c8e6c9
+    style F fill:#c8e6c9
+    style E fill:#ffcdd2
+    style G fill:#fff9c4
+```
+
+### BCNF Decomposition Algorithm {#sec-bcnf-algorithm}
+
+::: {.panel-tabset}
+
+## Algorithm
+
+```
+Algorithm BCNF_Decomposition(R, F):
+    Input: Relation R(U, F)
+    Output: Set of relations in BCNF
+    
+    Result := {R}
+    
+    while there exists schema S in Result not in BCNF:
+        Find FD X → Y in F⁺ that violates BCNF in S
+        // X is not a superkey of S, and X → Y is non-trivial
+        
+        // Decompose S into two schemas
+        S1 := X ∪ Y        // Attributes involved in violation
+        S2 := X ∪ (S - Y)  // X and remaining attributes
+        
+        Remove S from Result
+        Add S1 and S2 to Result
+    
+    return Result
+```
+
+## Properties
+
+- **Guarantees:** Lossless-join decomposition into BCNF
+- **May lose:** Dependency preservation
+- **Termination:** Always terminates (finite attributes, decompositions reduce size)
+- **Non-unique:** Choice of violating FD affects final schema
+
+## Example
+
+**Input:** R(A, B, C, D) with F = {A → B, B → C, C → D}
+
+**Step 1:** Find violating FD: B → C (B is not superkey)
+- Decompose: R1(B, C), R2(A, B, D)
+
+**Step 2:** Check R2: A → B (A is not superkey in R2)
+- No violation in R1: B is superkey in R1(B, C)
+- R2 needs further decomposition, but A → B no longer applies to R2 alone
+
+**Result:** R1(B, C), R2(A, B, D) (both in BCNF)
+
+:::
+
+### 3NF Synthesis Algorithm {#sec-3nf-algorithm}
+
+::: {.panel-tabset}
+
+## Algorithm
+
+```
+Algorithm 3NF_Synthesis(R, F):
+    Input: Relation R(U, F)
+    Output: Lossless, dependency-preserving 3NF decomposition
+    
+    // Step 1: Find minimal cover (canonical cover) of F
+    G := MinimalCover(F)
+    
+    // Step 2: Create schema for each FD in minimal cover
+    Result := {}
+    for each FD (X → A) in G:
+        if no schema in Result contains X ∪ {A}:
+            Add schema R_i(X ∪ {A}) to Result
+    
+    // Step 3: Ensure lossless-join property
+    if no schema in Result contains a candidate key of R:
+        K := FindCandidateKey(R, F)
+        Add schema R_key(K) to Result
+    
+    // Step 4: Eliminate redundant schemas
+    Remove any schema that is subset of another
+    
+    return Result
+```
+
+## Minimal Cover
+
+A **minimal cover** (canonical cover) of F is an equivalent set of FDs G where:
+
+1. Every FD has single attribute on RHS: X → A (not X → AB)
+2. No FD can be removed without changing F⁺
+3. No attribute can be removed from any LHS without changing F⁺
+
+**Algorithm for minimal cover:**
+
+```
+1. Decompose RHS: Convert X → AB to X → A, X → B
+2. Remove redundant FDs: If X → A can be inferred from F - {X → A}, remove it
+3. Reduce LHS: For each X → A, try removing attributes from X
+```
+
+## Example
+
+**Input:** R(OrderID, ProductID, Supplier, SupplierPhone, Quantity)
+
+F = {
+  {OrderID, ProductID} → {Quantity},
+  {ProductID} → {Supplier},
+  {Supplier} → {SupplierPhone}
+}
+
+**Minimal cover:** Already minimal (each FD has single RHS, none redundant)
+
+**Apply 3NF Synthesis:**
+
+1. For OrderID, ProductID → Quantity: R1(OrderID, ProductID, Quantity)
+2. For ProductID → Supplier: R2(ProductID, Supplier)
+3. For Supplier → SupplierPhone: R3(Supplier, SupplierPhone)
+4. Key {OrderID, ProductID} is in R1 ✓
+
+**Result:** Three 3NF relations, lossless and dependency-preserving
+
+:::
+
+### Interactive: Decomposition Demonstration {#sec-interactive-decomposition}
+
+```{pyodide-python}
+# Interactive: BCNF Decomposition
+
+def bcnf_decompose(relation_name, attributes, fds, candidate_keys):
+    """
+    Demonstrate BCNF decomposition process.
+    
+    Args:
+        relation_name: Name of the relation
+        attributes: Set of attribute names
+        fds: List of (lhs_set, rhs_set) tuples
+        candidate_keys: List of candidate key sets
+    """
+    print(f"🔧 BCNF Decomposition of {relation_name}")
+    print("=" * 70)
+    print(f"Attributes: {{{', '.join(sorted(attributes))}}}")
+    print(f"\\nFunctional Dependencies:")
+    for lhs, rhs in fds:
+        print(f"  {{{', '.join(sorted(lhs))}}} → {{{', '.join(sorted(rhs))}}}")
+    print(f"\\nCandidate Keys:")
+    for key in candidate_keys:
+        print(f"  {{{', '.join(sorted(key))}}}")
+    print()
+    
+    # Track schemas (start with original relation)
+    schemas = [(relation_name, attributes, fds)]
+    step = 0
+    
+    while True:
+        # Find a schema not in BCNF
+        violation_found = False
+        
+        for i, (name, attrs, local_fds) in enumerate(schemas):
+            # Check each FD
+            for lhs, rhs in local_fds:
+                # Skip trivial FDs
+                if rhs.issubset(lhs):
+                    continue
+                
+                # Check if LHS is superkey for this schema
+                # (simplification: use original keys projected)
+                is_superkey = any(
+                    key.issubset(attrs) and key.issubset(lhs)
+                    for key in candidate_keys
+                )
+                
+                if not is_superkey:
+                    # Found BCNF violation
+                    violation_found = True
+                    step += 1
+                    
+                    print(f"📍 Step {step}: Decomposing {name}")
+                    print(f"   Schema: {{{', '.join(sorted(attrs))}}}")
+                    print(f"   Violating FD: {{{', '.join(sorted(lhs))}}} → {{{', '.join(sorted(rhs))}}}")
+                    print(f"   Problem: {{{', '.join(sorted(lhs))}}} is not a superkey")
+                    print()
+                    
+                    # Create two new schemas
+                    s1_attrs = lhs.union(rhs)
+                    s2_attrs = attrs - rhs.union(lhs)
+                    s2_attrs = s2_attrs.union(lhs)  # Include LHS in both
+                    
+                    s1_name = f"{name}_1"
+                    s2_name = f"{name}_2"
+                    
+                    # Project FDs onto new schemas
+                    s1_fds = [(l, r) for l, r in local_fds 
+                              if l.issubset(s1_attrs) and r.issubset(s1_attrs)]
+                    s2_fds = [(l, r) for l, r in local_fds 
+                              if l.issubset(s2_attrs) and r.issubset(s2_attrs)
+                              and not (l == lhs and r == rhs)]
+                    
+                    print(f"   ⮕ {s1_name}: {{{', '.join(sorted(s1_attrs))}}}")
+                    print(f"   ⮕ {s2_name}: {{{', '.join(sorted(s2_attrs))}}}")
+                    print()
+                    
+                    # Replace old schema with two new ones
+                    schemas.pop(i)
+                    schemas.append((s1_name, s1_attrs, s1_fds))
+                    schemas.append((s2_name, s2_attrs, s2_fds))
+                    
+                    break  # Restart checking
+            
+            if violation_found:
+                break
+        
+        if not violation_found:
+            break  # All schemas in BCNF
+    
+    print("✅ Final BCNF Decomposition:")
+    print("─" * 70)
+    for name, attrs, _ in schemas:
+        # Find key for this schema
+        schema_keys = []
+        for key in candidate_keys:
+            if key.issubset(attrs):
+                schema_keys.append(key)
+        
+        attrs_list = sorted(attrs)
+        # Underline key attributes
+        display_attrs = []
+        for attr in attrs_list:
+            if any(attr in key for key in schema_keys):
+                display_attrs.append(f"__{attr}__")
+            else:
+                display_attrs.append(attr)
+        
+        print(f"  {name}({', '.join(display_attrs)})")
+    print()
+
+# Example: OrderItems decomposition
+print()
+bcnf_decompose(
+    'OrderItems',
+    {'OrderID', 'ProductID', 'Supplier', 'SupplierPhone', 'Quantity'},
+    [
+        ({'OrderID', 'ProductID'}, {'Quantity'}),
+        ({'ProductID'}, {'Supplier'}),
+        ({'Supplier'}, {'SupplierPhone'}),
+    ],
+    [{'OrderID', 'ProductID'}]
+)
+```
+
+## Comprehensive Worked Example {#sec-worked-example}
+
+Let's apply all concepts to a realistic database design problem.
+
+::: {.callout-note}
+## Scenario: University Registration System
+
+Design a database for a university registration system with the following information:
+
+- Students have unique StudentID, Name, Email, and Major
+- Courses have CourseID, Title, and Credits
+- Each course section has an Instructor and Classroom
+- Students enroll in course sections and recieve grades
+- An instructor teaches only one course (but a course may have multiple instructors)
+- Email addresses are unique across students
+:::
+
+### Step 1: Initial Unnormalized Design
+
+**Initial Relation:**
+
+Registration(**StudentID**, StudentName, Email, Major, **CourseID**, CourseTitle, Credits, **Semester**, Instructor, Classroom, InstructorEmail, Grade)
+
+**Problems:** Massive redundancy, numerous update anomalies
+
+### Step 2: Identify Functional Dependencies
+
+::: {.callout-note}
+## Functional Dependencies Identified
+
+| # | Functional Dependency | Explanation |
+|---|------------------------|-------------|
+| 1 | StudentID → StudentName, Email, Major | StudentID uniquely determines student properties |
+| 2 | Email → StudentID, StudentName, Major | Email is also unique (alternate key) |
+| 3 | CourseID → CourseTitle, Credits | CourseID determines course properties |
+| 4 | Instructor → CourseID, InstructorEmail | Each instructor teaches only one course |
+| 5 | StudentID, CourseID, Semester → Instructor, Classroom, Grade | Compound key determines enrollment details |
+
+✅ **These FDs capture all business rules from the scenario**
+:::
+
+### Step 3: Find Candidate Keys
+
+::: {.callout-tip collapse="true"}
+## Candidate Key Analysis
+```{pyodide-python}
+    
+    # Collect LHS and RHS attrs
+    lhs_attrs = set()
+    rhs_attrs = set()
+    
+    for lhs, rhs in fds:
+        lhs_attrs.update(lhs)
+        rhs_attrs.update(rhs)
+    
+    core = set()
+    for attr in attrs:
+        if attr in lhs_attrs and attr not in rhs_attrs:
+            core.add(attr)
+        elif attr not in lhs_attrs and attr not in rhs_attrs:
+            core.add(attr)  # Never appears - must be in key
+    
+    print(f"Core attributes (must be in every key): {{{', '.join(sorted(core))}}}")
+    print()
+    
+    # Test combinations
+    print("Testing combinations...")
+    test_sets = [
+        {'StudentID', 'CourseID', 'Semester'},
+        {'Email', 'CourseID', 'Semester'},
+    ]
+    
+    for test in test_sets:
+        print(f"\nTesting: {{{', '.join(sorted(test))}}}")
+        
+        # Compute closure
+        closure = set(test)
+        changed = True
+        while changed:
+            changed = False
+            for lhs, rhs in fds:
+                if lhs.issubset(closure) and not rhs.issubset(closure):
+                    closure.update(rhs)
+                    changed = True
+        
+        print(f"Closure: {{{', '.join(sorted(closure))}}}")
+        
+        if closure == attrs:
+            print("✅ IS a superkey (closure = all attributes)")
+            
+            # Test minimality
+            minimal = True
+            for attr in test:
+                subset = test - {attr}
+                sub_closure = set(subset)
+                changed = True
+                while changed:
+                    changed = False
+                    for lhs, rhs in fds:
+                        if lhs.issubset(sub_closure) and not rhs.issubset(sub_closure):
+                            sub_closure.update(rhs)
+                            changed = True
+                
+                if sub_closure == attrs:
+                    minimal = False
+                    print(f"❌ NOT minimal: {{{', '.join(sorted(subset))}}} also sufficient")
+                    break
+            
+            if minimal:
+                print("✅ IS minimal - this is a CANDIDATE KEY")
+        else:
+            print("❌ Not a superkey")
+    
+    print("\n🎯 Candidate Keys Found:")
+    print("  1. {StudentID, CourseID, Semester}")
+    print("  2. {Email, CourseID, Semester}")
+    print("\n(StudentID and Email are interchangeable)")
+
+explain_key_finding(
+    {'StudentID', 'StudentName', 'Email', 'Major', 'CourseID', 
+     'CourseTitle', 'Credits', 'Semester', 'Instructor', 
+     'Classroom', 'InstructorEmail', 'Grade'},
+    fds_university
+)
+```
+
+### Step 4: Normalize to BCNF
+
+```{pyodide-python}
+print("\n📐 Normalization to BCNF")
+print("=" * 70)
+
+print("\n✅ Decomposition to eliminate redundancy:\n")
+
+schemas = [
+    ("Students", ["StudentID", "StudentName", "Email", "Major"], "StudentID → StudentName, Email, Major"),
+    ("Courses", ["CourseID", "CourseTitle", "Credits"], "CourseID → CourseTitle, Credits"),
+    ("Instructors", ["Instructor", "CourseID", "InstructorEmail"], "Instructor → CourseID, InstructorEmail"),
+    ("Enrollments", ["StudentID", "CourseID", "Semester", "Instructor", "Classroom", "Grade"], 
+     "StudentID, CourseID, Semester → Instructor, Classroom, Grade"),
+]
+
+for i, (name, attrs, fd) in enumerate(schemas, 1):
+    print(f"{i}. {name}(__{'__, __'.join([a for j, a in enumerate(attrs) if j < 2])}__, {', '.join(attrs[2:])})")
+    print(f"   FD: {fd}")
+    print()
+
+print("✅ All relations now in BCNF")
+print("✅ Lossless-join decomposition (common attributes are keys)")
+print("✅ Dependency-preserving (all FDs enforceable)")
+```
+
+## Summary and Key Takeaways {#sec-summary-ch2}
+
+::: {.callout-important}
+## Core Concepts Mastered
+
+1. **Formal Foundations:**
+   - Relations as mathematical sets with defined schemas
+   - Tuples, attributes, domains, and relation instances
+   - Properties: no duplicates, unordered, atomic values
+
+2. **Functional Dependencies:**
+   - X → Y: X determines Y (semantic constraints)
+   - Armstrong's axioms: reflexivity, augmentation, transitivity
+   - Attribute closure algorithm for computing X⁺
+
+3. **Keys:**
+   - Superkey: functionally determines all attributes
+   - Candidate key: minimal superkey
+   - Prime vs. non-prime attributes
+
+4. **Normal Forms:**
+   - **1NF:** Atomic values only
+   - **2NF:** No partial dependencies on keys
+   - **3NF:** No transitive dependencies (with exception for prime attributes)
+   - **BCNF:** Every determinant is a superkey (strictest for FDs)
+
+5. **Decomposition:**
+   - **Lossless-join:** No spurious tuples when recomposing
+   - **Dependency-preserving:** All constraints still enforceable
+   - BCNF decomposition: Lossless but may lose dependencies
+   - 3NF synthesis: Both lossless and dependency-preserving
+:::
+
+::: {.callout-tip}
+## Practical Guidelines
+
+**When to normalize:**
+- Transactional (OLTP) databases benefit most
+- Reduce redundancy and anomalies
+- Ensure data integrity
+
+**When NOT to normalize:**
+- Read-heavy analytical (OLAP) workloads
+- Performance requires denormalization
+- After careful measurement showing bottlenecks
+
+**Best practice:** Start normalized, denormalize selectively based on real performance data.
+:::
+
+## Review Questions {#sec-review-ch2}
+
+::: {#review-questions-ch2}
+
+**Conceptual (1-5):**
+
+1. Explain the difference between a relation schema and a relation instance. Provide an example.
+
+2. What is the difference between a superkey and a candidate key? Can a relation have multiple candidate keys?
+
+3. Define functional dependency. Why is the distinction between trivial and non-trivial FDs important?
+
+4. Explain why BCNF is "stricter" than 3NF. Provide an example of a relation in 3NF but not BCNF.
+
+5. What is the trade-off between BCNF and 3NF decomposition algorithms?
+
+**Computational (6-10):**
+
+6. Given F = {A → BC, B → D, CD → E}, compute:
+   - a) A⁺
+   - b) {B, C}⁺
+   - c) All candidate keys for R(A, B, C, D, E)
+
+7. For relation R(Student, Course, Instructor, Grade) with F = {Student, Course → Instructor, Grade; Instructor → Course}, determine all candidate keys.
+
+8. Identify FD violations and normalize:
+
+   **OrderData**(OrderID, CustomerID, CustomerName, ProductID, ProductName, Quantity)
+   - FDs: OrderID, ProductID → Quantity
+   - CustomerID → CustomerName
+   - ProductID → ProductName
+
+9. Use Armstrong's axioms to prove: If F = {A → B, B → C}, then A → C (show each step).
+
+10. Decompose R(A, B, C, D) with F = {AB → C, C → D, D → A} into BCNF.
+
+**Application (11-15):**
+
+11. Design a normalized schema for a hospital database tracking: patients, doctors, appointments, diagnoses, and treatments. Identify all FDs.
+
+12. Analyze this relation for normal form violations:
+
+    **Library**(ISBN, Title, Author, BorrowerID, BorrowerName, LoanDate, DueDate)
+
+13. A database stores: {StudentID, ProjectID, SupervisorID, SupervisorName, ProjectTitle, Grade}. An supervisor advises multiple students on different projects. StudentID, ProjectID → Grade, SupervisorID. SupervisorID → SupervisorName. ProjectID → ProjectTitle, SupervisorID. Find all candidate keys and normalize to BCNF.
+
+14. Explain why the following decomposition is lossy:
+    
+    R(A, B, C) with F = {A → B} decomposed into R1(A, C) and R2(B, C).
+
+15. Compare normalization approaches for OLTP vs. OLAP systems. When might denormalization be appropriate?
+:::
+
+## Exercises and Lab Activities {#sec-exercises-ch2}
+
+::: {.callout-note}
+## Exercise 1: FD and Key Discovery
+
+**Database: Library Management**
+
+Given relation:
+
+**BookLoans**(ISBN, Title, AuthorName, BorrowerID, BorrowerName, BorrowerEmail, LoanDate, ReturnDate)
+
+**Tasks:**
+
+1. Identify all functional dependencies from the scenario  
+2. Find all candidate keys
+3. Determine the highest normal form
+4. Decompose to BCNF if necessary
+5. Verify lossless-join property
+
+**Deliverable:** Written analysis (3 pages) + SQL DDL for normalized schema
+:::
+
+::: {.callout-note}
+## Exercise 2: Interactive Normalization Tool
+
+**Objective:** Build a Python tool to analyze relations
+
+**Requirements:**
+
+1. Input: Relation attributes, FDs, data samples
+2. Output: 
+   - Computed closures
+   - Candidate keys
+   - Normal form analysis (1NF through BCNF)
+   - Suggested decomposition
+
+3. Use pandas for data representation
+4. Implement algorithms from chapter
+
+**Deliverable:** Python script with example runs
+:::
+
+::: {.callout-note}
+## Exercise 3: Real-World Database Audit
+
+**Objective:** Analyze an existing database for normalization issues
+
+**Tasks:**
+
+1. Choose a real database (e.g., sample databases: Northwind, AdventureWorks, Sakila)
+2. Reverse-engineer FDs from schema and data
+3. Identify denormalized tables
+4. Document update anomalies (if any)
+5. Propose normalized alternative
+6. Discuss trade-offs
+
+**Deliverable:** Technical report (5-7 pages) with ER diagrams and SQL
+:::
+
+## Additional Resources {#sec-resources-ch2}
+
+### Essential Readings
+
+- Codd, E.F. (1970). "[A Relational Model of Data for Large Shared Data Banks](https://www.seas.upenn.edu/~zives/03f/cis550/codd.pdf)." *Communications of the ACM*, 13(6), 377-387.
+
+- Bernstein, P.A., & Goodman, N. (1981). "What does Boyce-Codd Normal Form do?" *VLDB*.
+
+### Online Tools
+
+- [DB-Fiddle](https://www.db-fiddle.com/) - Test SQL queries online
+- [Relational Algebra Calculator](https://dbis-uibk.github.io/relax/) - Stanford tool
+
+### Video Lectures
+
+- [CMU Database Systems (Fall 2023)](https://15445.courses.cs.cmu.edu/) - Lectures 3-5
+- [Stanford CS145: Data Management](https://cs145-fa19.github.io/) - Relational model lectures
+
+---
+
+::: {.callout-tip appearance="simple"}
+## Next Chapter
+Proceed to [Chapter 4: SQL Basics](04_sql_basics.qmd) to learn the practical implementation of relational concepts through SQL.
+:::

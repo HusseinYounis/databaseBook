@@ -1,0 +1,138 @@
+project:
+  type: book
+
+
+book:
+  title: "Introduction to Database Systems"
+  author: "MR. Hussein Younis"
+  date: "2/6/2026"
+  chapters:
+    - index.qmd
+
+    - part: "Part I: Foundations"
+      chapters:
+        - text: "Chapter 1: Introduction to Relational Databases"
+          href: chapters/01_introduction.qmd
+        - text: "Chapter 2: Database Design & Development"
+          href: chapters/02_database_design.qmd
+        - text: "Chapter 3: Relational Model & Theory"
+          href: chapters/03_relational_model.qmd
+        - text: "Chapter 4: SQL Basics"
+          href: chapters/04_sql_basics.qmd
+
+    - part: "Part II: Data Modeling & Design"
+      chapters:
+        - text: "Chapter 5: ER Modeling & Normalization"
+          href: chapters/05_er_modeling.qmd
+        - text: "Chapter 6: Relational Algebra & Query Processing"
+          href: chapters/06_relational_algebra.qmd
+
+    - part: "Part III: Advanced SQL & Transactions"
+      chapters:
+        - text: "Chapter 7: Joins, Subqueries, and Views"
+          href: chapters/07_joins_subqueries_views.qmd
+        - text: "Chapter 8: Transactions and Concurrency"
+          href: chapters/08_transactions.qmd
+
+    - part: "Part IV: Performance & Storage"
+      chapters:
+        - text: "Chapter 9: Indexing and Query Optimization"
+          href: chapters/09_indexing_optimization.qmd
+        - text: "Chapter 10: Physical Design and Storage"
+          href: chapters/10_physical_design.qmd
+
+    - part: "Part V: Advanced Topics & Applications"
+      chapters:
+        - text: "Chapter 11: Security, Backup, and Recovery"
+          href: chapters/11_security_backup.qmd
+        - text: "Chapter 12: Distributed Databases & Replication"
+          href: chapters/12_distributed_db.qmd
+        - text: "Chapter 13: NoSQL, Polyglot Persistence"
+          href: chapters/13_nosql_polyglot.qmd
+        - text: "Chapter 14: Projects and Case Studies"
+          href: chapters/14_projects.qmd
+
+    - chapters/materials_and_labs.qmd
+    - chapters/summary.qmd
+    - chapters/references.qmd
+
+bibliography: references.bib
+
+format:
+  html:
+    theme: 
+      light: [cosmo]
+    css: 
+      - custom.css
+      - styles.css
+    code-copy: true
+    code-fold: true
+    code-tools: true
+    code-overflow: scroll
+    code-line-numbers: true
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    link-external-newwindow: true
+    callout-appearance: default
+    mermaid:
+      theme: default
+    mermaid-format: png
+    lightbox: true
+    filters:
+      - coatless-quarto/pyodide
+    # Enable interactive code execution
+    pyodide:
+      packages:
+        - numpy
+        - matplotlib
+  
+  pdf:
+    documentclass: book
+    papersize: a4
+    geometry:
+      - top=25mm
+      - bottom=25mm
+      - left=25mm
+      - right=25mm
+    fontsize: 11pt
+    linestretch: 1.5
+    mainfont: "Latin Modern Roman"
+    sansfont: "Latin Modern Sans"
+    monofont: "Latin Modern Mono"
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    colorlinks: true
+    linkcolor: blue
+    urlcolor: blue
+    citecolor: blue
+    keep-tex: true
+    fig-width: 6
+    fig-height: 4
+    fig-pos: 'H'
+    include-in-header:
+      text: |
+        \usepackage{fancyhdr}
+        \usepackage{float}
+        \pagestyle{fancy}
+        \fancyhead[LE,RO]{\thepage}
+        \fancyhead[LO,RE]{\leftmark}
+        \fancyfoot[C]{Introduction to Cryptography}
+  
+  docx:
+    toc: true
+    number-sections: true
+  
+  epub:
+    toc: true
+
+execute:
+  cache: true
+  echo: false
+  warning: false
+  message: false
+  freeze: true
+
+
+

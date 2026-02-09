@@ -1,0 +1,20 @@
+---
+title: "Lecture Notes — Joins, Subqueries & Views"
+format: html
+---
+
+# Lecture Notes: Joins, Subqueries & Views
+
+These notes expand on the lecture slides with examples, proofs of equivalences, and instructor hints for classroom delivery.
+
+## Key sections
+
+- Join semantics and algebraic properties
+- Optimization heuristics and common pitfalls
+- Hands-on lab walkthrough (library example)
+
+## Instructor tips
+
+- Emphasize converting correlated subqueries to joins with examples
+- Use visualization of execution plans to illustrate join orders
+- For assessments, ask students to justify index choices and show `EXPLAIN` outputs

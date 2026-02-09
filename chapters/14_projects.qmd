@@ -1,0 +1,28 @@
+# Chapter 13: Projects and Case Studies
+
+## Learning objectives
+
+- Apply learned concepts to real-world database projects
+- Design, implement, and benchmark a small database-backed application
+- Present trade-offs and design rationale
+
+## Project ideas
+
+- Design an e-commerce schema and implement core queries
+- Build a simple analytics pipeline with aggregation and indexes
+- Implement replication and failover for a sample service
+- **Library project**: schema, implementation, and analytic queries (see `assignments/library_project_spec.md`)
+
+## Assessment
+
+- Project spec, implementation, and short report describing design choices
+
+---
+
+## Instructor materials (available in `materials/`)
+
+- `materials/lecture_06_slides.qmd` — Reveal.js slides for Lecture 6
+- `materials/lecture_06_notes.qmd` — Detailed lecture notes and instructor hints
+- `assignments/library_project_spec.md` — Project specification and deliverables
+- `assignments/library_project_rubric.md` — Grading rubric and late policy
+

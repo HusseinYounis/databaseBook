@@ -1,0 +1,15 @@
+# Appendix A: SQL Functions, Window Functions, and Analytics
+
+## Learning objectives
+- Use built-in SQL functions for date, string, and numeric processing
+- Apply window functions for running totals, ranking, and moving averages
+- Write analytics queries for reporting and dashboards
+
+## Outline
+- Scalar functions (string, date, numeric)
+- Window functions (`OVER`, `PARTITION BY`, `ORDER BY`)
+- Practical analytics patterns and rollups
+
+## Exercises
+- Calculate running totals with window functions
+- Produce a top-N report per category using `ROW_NUMBER()`

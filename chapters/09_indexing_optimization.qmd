@@ -1,0 +1,102 @@
+# Chapter 8: Indexing and Query Optimization
+
+## Learning objectives
+
+- Understand index types (B-tree, hash) and when to use them
+- Design single-column, composite, and covering indexes for common query patterns
+- Measure performance changes using microbenchmarks and `EXPLAIN QUERY PLAN`
+- Interpret execution plans and reason about join/index use and IO costs
+
+---
+
+## 8.1 Index fundamentals
+
+- **B-tree indexes** (used by most RDBMS) support range scans and equality searches efficiently.
+- **Hash indexes** are efficient for equality but not for range queries (not standard in SQLite).
+- **Covering index:** an index that contains all columns required by a query so the engine can avoid reading the table (index-only scan).
+
+**Design rule of thumb:** index the columns used in `WHERE`, `JOIN` keys, and `ORDER BY`/`GROUP BY` when selective.
+
+---
+
+## 8.2 Using `EXPLAIN QUERY PLAN` (SQLite) and `EXPLAIN ANALYZE` (Postgres)
+
+- `EXPLAIN QUERY PLAN <query>` shows the plan and whether indexes are used.
+- Look for terms like `SCAN TABLE`, `USING INDEX`, and estimated rows.
+
+---
+
+## 8.3 Microbenchmarks: methodology
+
+To measure the effect of indexes reliably:
+
+1. Use a representative dataset (use `examples/library.db`).
+2. Run warm-up executions before timing to prime caches.
+3. Run each query multiple times and take median or mean.
+4. Compare times before and after index creation.
+
+We provide a Python microbenchmark script (`examples/indexing_bench.py`) and an interactive Quarto notebook (`notebooks/indexing_lab.qmd`) that run experiments and visualize results.
+
+---
+
+## 8.4 Example index candidates (library dataset)
+
+- `copies(isbn)` — speed up lookups of copies for a specific book
+- `book_authors(author_id)` — speed up authors → books queries
+- `loans(return_date)` and `loans(copy_id)` — speed up active/overdue loan queries
+- `borrowers(email)` — support lookups by email
+
+---
+
+## 8.5 Lab: index design and benchmarking
+
+**Files:**
+- `examples/library.db` — dataset
+- `examples/indexing_bench.py` — microbenchmark script (measures query timings pre/post index creation; can export `--csv`, `--json`, and `--plot`)
+- `notebooks/indexing_lab.qmd` — interactive notebook that runs the benchmark and visualizes results
+- `materials/indexing_lab_sheet.qmd` — printable worksheet for the lab
+
+**Tasks:**
+
+1. Run baseline timings (no indexes beyond primary keys) and save CSV/JSON/plot:
+
+```bash
+python examples/indexing_bench.py --csv examples/indexing_results.csv --json examples/indexing_results.json --plot examples/indexing_plot.png
+```
+
+2. Create an index on `copies(isbn)` and measure improvement for queries that aggregate copies by ISBN and for joins from authors → copies.
+3. Try composite indexes (e.g., `(isbn, status)` if queries often filter by status) and compare.
+4. Use `EXPLAIN QUERY PLAN` before and after index creation to justify observed performance changes.
+5. Consider space vs speed trade-offs and whether an index is worth maintenance costs.
+
+**Exercises:**
+
+- Predict which queries will benefit most from `copies(isbn)` and why.
+- Using the benchmark, show the percentage improvement in query time after adding `book_authors(author_id)` and discuss.
+- Design a covering index for a frequent reporting query and verify it reduces IO.
+
+::: {.callout-tip collapse="true"}
+### Sample solution sketch
+
+1. Indexing `copies(isbn)` typically reduces the cost of `GROUP BY isbn` from a full table scan to index-assisted scans, producing significant improvements on larger tables.
+
+2. Composite index `(isbn,status)` helps queries that filter by `status='available'` and group by `isbn` because the index can satisfy both filter and grouping keys.
+
+3. A covering index for `SELECT copy_id, isbn, status FROM copies WHERE status='available'` could be `INDEX ix_copies_status_isbn_copy ON copies(status, isbn, copy_id)` to avoid visiting table rows.
+:::
+
+---
+
+## 8.6 Practical tips
+
+- Use indexes on selective columns; avoid indexing low-selectivity boolean fields unless used in combination.
+- Monitor index usage (`EXPLAIN`), and drop unused indexes to save space and maintenance cost.
+- Rebuild/REINDEX after large bulk loads where supported.
+
+---
+
+## 8.7 Next steps
+
+- Run `notebooks/indexing_lab.qmd` to run the benchmark and see visualization of timing improvements.
+- Move to Chapter 9 for more on physical storage and partitioning.
+

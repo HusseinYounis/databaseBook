@@ -1,0 +1,64 @@
+# Chapter 7: Transactions and Concurrency
+
+## Learning objectives
+
+- Explain ACID properties and transaction semantics
+- Use transactions in SQL (`BEGIN/COMMIT/ROLLBACK`) and understand `BEGIN DEFERRED/IMMEDIATE/EXCLUSIVE` in SQLite
+- Understand isolation levels and concurrency anomalies (dirty reads, non-repeatable reads, phantom reads)
+- Apply locking techniques, optimistic concurrency, and MVCC concepts to write correct concurrent code
+
+---
+
+## 7.1 ACID properties
+
+- **Atomicity:** transactions succeed entirely or leave no effect (use `ROLLBACK` to undo)
+- **Consistency:** transactions move the DB from one valid state to another (enforced by constraints)
+- **Isolation:** concurrent transactions appear as if executed sequentially (various levels)
+- **Durability:** committed changes persist (disk/storage semantics)
+
+---
+
+## 7.2 Isolation levels and anomalies
+
+Common isolation levels (ANSI SQL):
+
+- **READ UNCOMMITTED:** may read uncommitted changes (dirty reads)
+- **READ COMMITTED:** avoids dirty reads but allows non-repeatable reads and phantoms
+- **REPEATABLE READ:** avoids non-repeatable reads; may still allow phantoms in some systems
+- **SERIALIZABLE:** provides full serializability (strongest)
+
+**Anomalies:**
+- **Dirty read:** reading uncommitted writes from another transaction
+- **Non-repeatable read:** rereading same row yields different results due to concurrent commit
+- **Phantom read:** re-executing a range query returns different set of rows
+
+**Note about SQLite:** SQLite prevents many anomalies by serializing writes with database locks; behavior differs from multi-version systems like PostgreSQL.
+
+---
+
+## 7.3 Locking and MVCC
+
+- Locking: exclusive locks prevent other writers; fine-grained vs coarse-grained locking affects concurrency
+- MVCC (multi-version concurrency control): readers see consistent snapshots, writers create new versions; reduces read/write contention (Postgres uses MVCC)
+
+---
+
+## 7.4 Demo & lab (examples)
+
+Files:
+- `examples/transactions_example.sql` (schema and seed)
+- `examples/transactions_demo.py` (concurrency demo showing lock contention and safe transfer)
+- `notebooks/transactions_lab.qmd` (interactive notebook to run and explore the demo)
+
+### Exercises
+1. Run `python examples/transactions_demo.py` and explain the observed behavior and errors.
+2. Modify the demo to implement retries with exponential backoff on `sqlite3.OperationalError: database is locked` and show improved robustness.
+3. (Advanced) Repeat the demo using PostgreSQL (if available) and show an example of a non-repeatable read under `READ COMMITTED`.
+
+---
+
+## 7.5 Solutions & Instructor notes
+
+- The demo shows that concurrent writes can conflict in SQLite and produce `database is locked` errors. Using `BEGIN IMMEDIATE` acquires a write lock earlier and can be used for safe transfers; in highly concurrent systems, prefer optimistic concurrency or database-specific locking strategies.
+- For teaching isolation anomalies like dirty read or phantom reads, PostgreSQL is preferable because it implements isolation levels and MVCC that make these phenomena observable.
+

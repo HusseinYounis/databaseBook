@@ -1,0 +1,8 @@
+# References
+
+Add bibliographic entries in `references.bib` and cite using `[@key]`.
+
+Recommended reading:
+- C.J. Date — An Introduction to Database Systems
+- R. Elmasri & S. Navathe — Fundamentals of Database Systems
+- A. Silberschatz, H.F. Korth, S. Sudarshan — Database System Concepts

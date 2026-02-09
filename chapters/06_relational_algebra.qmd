@@ -1,0 +1,210 @@
+# Chapter 5: Relational Algebra & Query Processing
+
+## Learning objectives
+- Understand relational algebra operators and their SQL equivalents
+- Use selection, projection, joins, union, difference, and Cartesian product
+- Learn basics of query processing and execution plans
+
+## Overview
+Relational algebra is the formal foundation for query languages; this chapter connects algebraic operators to practical SQL patterns.
+
+## Outline
+- Selection and projection
+- Set operations and Cartesian product
+- Joins and their algebraic forms
+- Query processing and execution plans
+
+## Exercises
+- Express several SQL queries using relational algebra notation
+- Inspect a query plan and explain join order choices
+
+---
+
+## 5.1 Relational algebra: core operators and notation
+
+Let R, S, T be relation instances. Basic operators:
+
+- Selection (σ): σ_{condition}(R) — picks rows satisfying condition
+- Projection (π): π_{list}(R) — selects columns and eliminates duplicates
+- Cartesian product (×): R × S — all combinations of rows
+- Union (∪), Intersection (∩), Set difference (−): set operations on compatible relations
+- Join (⨝): R ⨝_{condition} S — typically defined via product + selection
+- Renaming (ρ): ρ_{new(old)}(R) — rename relation or attributes
+
+Properties and notes:
+
+- Projection is not commutative with selection; the order matters when selection uses attributes removed by projection.
+- Joins are associative: (R ⨝ S) ⨝ T = R ⨝ (S ⨝ T) (under appropriate attribute names), which enables reordering.
+
+---
+
+## 5.2 Translating algebra to SQL (examples)
+
+Assume `Customers(c)`, `Orders(o)` relations.
+
+- Selection: σ_{city='Cairo'}(Customers) ⇔ SQL: `SELECT * FROM customers WHERE city='Cairo';`
+- Projection: π_{name,email}(Customers) ⇔ SQL: `SELECT DISTINCT name, email FROM customers;`
+- Join: π_{name, total}(σ_{c.id = o.customer_id}(Customers × Orders)) ⇔ SQL:
+
+```sql
+SELECT c.name, o.total
+FROM customers c
+JOIN orders o ON c.id = o.customer_id;
+```
+
+- Aggregation is not a primitive of classical relational algebra, but extensions (e.g., relational algebra with aggregation) are common. Aggregation queries map to grouped operations in SQL.
+
+---
+
+## 5.3 Algebraic equivalences and query rewriting
+
+Common equivalences used in optimization:
+
+- Selection commutativity and pushdown: σ_A(σ_B(R)) = σ_{A∧B}(R)
+- Selection distributes over union: σ_A(R ∪ S) = σ_A(R) ∪ σ_A(S)
+- Projection pushdown: π_{attrs}(σ_{cond}(R)) = σ_{cond}(π_{attrs ∪ attrs(cond)}(R)) when `attrs(cond)` ⊆ `attrs`
+
+These allow moving selections and projections closer to base relations (reducing intermediate sizes).
+
+---
+
+## 5.4 Cost model (informal) and join orders
+
+Databases estimate operator costs using statistics (table cardinalities, distinct values). Joining smaller sets first reduces intermediate result size.
+
+Example heuristic: for multi-join query R ⨝ S ⨝ T, compare orders (R ⨝ S) ⨝ T vs R ⨝ (S ⨝ T) using estimated row counts.
+
+Indexes and join algorithms:
+
+- Nested-loop join: good when one side is small or indexed
+- Hash join: suitable for large equijoins (requires memory for hash table)
+- Merge join: efficient when inputs are sorted on join keys
+
+---
+
+## 5.5 Execution plans and interpreting them
+
+Query optimizers transform SQL into algebra, apply rewrites, and pick physical operators and join orders. A typical explain plan shows
+
+- The join order and join methods
+- Which indexes (if any) are used
+- Estimated vs actual row counts (in verbose modes)
+
+Practice: generate `EXPLAIN QUERY PLAN` (SQLite) or `EXPLAIN ANALYZE` (Postgres) and compare estimated vs actual.
+
+---
+
+## 5.6 Worked example and step-by-step rewriting
+
+Problem: For the `sales` schema, find customers with orders totaling over 100.
+
+Naive SQL:
+
+```sql
+SELECT c.name
+FROM customers c
+JOIN orders o ON c.id = o.customer_id
+GROUP BY c.id, c.name
+HAVING SUM(o.total) > 100;
+```
+
+Algebraic view: π_{name}(σ_{sum > 100}(γ_{customer_id; SUM(total)→sum}(Orders) ⨝ Customers))
+
+Optimization notes: aggregate `orders` first to reduce join cost.
+
+---
+
+## 5.7 Exercises
+
+1. (Easy) Express `SELECT name FROM customers WHERE city='Amman'` in relational algebra.
+2. (Medium) Rewrite `SELECT * FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.total > 50;` as an algebra expression and show an optimized evaluation order.
+3. (Advanced) Given 3 relations R(a,b), S(b,c), T(c,d) with cardinalities |R|=1000, |S|=10000, |T|=1000, and distinct value estimates on join columns, reason about the best join order and justify it.
+4. (Project) Using `examples/library.db`, write an algebraic expression to compute authors ranked by total copies available of their books, then implement it in SQL and verify results.
+
+::: {.callout-tip collapse="true"}
+### Solutions (sketches)
+
+**1.** σ_{city='Amman'}(Customers)
+
+**2.** Algebra: σ_{total > 50}(Customers ⨝ Orders)
+- Optimized: σ_{total > 50}(Orders) ⨝ Customers (apply selection before join to reduce size)
+
+**3.** Join small relations first; if S is large, consider (R ⨝ S) ⨝ T vs R ⨝ (S ⨝ T) depending on selectivity. If b and c have low distinct counts, prefer hash join with smallest build side.
+
+**4.** Outline: join books→book_authors→copies, aggregate copies per author, order by count desc.
+
+:::
+
+---
+
+## Further reading
+
+- Garcia-Molina, Ullman, Widom — Query processing and optimization chapters
+- PostgreSQL documentation on query planning and `EXPLAIN ANALYZE`
+
+---
+
+## 5.8 Lab: Apply algebra-to-SQL on the library dataset
+
+**Dataset:** `examples/library.db` (see Chapter 4 lab for `.db` and notebook).
+
+Exercises:
+
+1. (Algebra → SQL) Write a relational algebra expression to compute each author and the total number of available copies for their books. Then implement it in SQL and run it against `library.db`.
+
+2. (Optimization) For the query in (1), run `EXPLAIN QUERY PLAN <your query>` and note the join order and any use of indexes. Create an index on `book_authors(author_id)` and `copies(isbn)`, re-run the plan, and report differences.
+
+3. (Rewrite & verify) Rewrite the query to aggregate copies per book first, then join to authors (i.e., push aggregation before join). Verify that the result is equivalent and compare plans.
+
+**Hints:**
+- The algebraic expression is: γ_{author_id; SUM(copies)→total_copies}( (Books ⨝ BookAuthors ⨝ Copies) ) grouped by author
+- Use `GROUP BY` and `JOIN`s in SQL and `COALESCE`/`COUNT` to handle authors with no copies.
+
+::: {.callout-tip collapse="true"}
+### Solutions (sketch)
+
+**1.** SQL (authors with total available copies):
+
+```sql
+SELECT a.name, COALESCE(SUM(CASE WHEN c.status='available' THEN 1 ELSE 0 END),0) AS available_copies
+FROM authors a
+LEFT JOIN book_authors ba ON a.id = ba.author_id
+LEFT JOIN copies c ON ba.isbn = c.isbn
+GROUP BY a.id, a.name
+ORDER BY available_copies DESC;
+```
+
+**2.** Create indexes and compare plans:
+
+```sql
+CREATE INDEX idx_book_authors_author ON book_authors(author_id);
+CREATE INDEX idx_copies_isbn ON copies(isbn);
+EXPLAIN QUERY PLAN SELECT a.name, COALESCE(SUM(CASE WHEN c.status='available' THEN 1 ELSE 0 END),0) AS available_copies
+FROM authors a
+LEFT JOIN book_authors ba ON a.id = ba.author_id
+LEFT JOIN copies c ON ba.isbn = c.isbn
+GROUP BY a.id, a.name;
+```
+
+You should see the planner prefer indexed scans or different join orders after index creation.
+
+**3.** Aggregation-first rewrite:
+
+```sql
+WITH copies_per_book AS (
+  SELECT isbn, COUNT(*) FILTER (WHERE status='available') AS available_copies
+  FROM copies
+  GROUP BY isbn
+)
+SELECT a.name, COALESCE(SUM(cp.available_copies),0) AS available_copies
+FROM authors a
+LEFT JOIN book_authors ba ON a.id = ba.author_id
+LEFT JOIN copies_per_book cp ON ba.isbn = cp.isbn
+GROUP BY a.id, a.name
+ORDER BY available_copies DESC;
+```
+
+(If `FILTER` not supported in SQLite, use `SUM(CASE WHEN status='available' THEN 1 ELSE 0 END)` instead.)
+:::
+
+*** End of Chapter 5

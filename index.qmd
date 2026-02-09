@@ -1,0 +1,39 @@
+# Welcome to Introduction to Database Systems {.unnumbered}
+
+Welcome to this interactive textbook on database systems. This course is designed for engineering students and covers both the theoretical foundations of the relational model and practical SQL skills for building robust database-backed applications.
+
+## What You'll Learn
+
+In this book, you will learn:
+
+1. **Database Fundamentals**: Relational model, keys, and constraints
+2. **Data Modeling**: ER diagrams, normalization, and schema design
+3. **SQL**: Queries, joins, subqueries, aggregation, and views
+4. **Transactions**: ACID properties, concurrency, and recovery
+5. **Performance**: Indexing, query optimization, and physical design
+6. **Advanced Topics**: Distributed databases, replication, and NoSQL comparisons
+
+## Grading
+
+Your final grade will be calculated as follows:
+
+- **Final Exam** – 50%
+- **Midterm Exam** – 35%
+- **Homework and Quiz** – 5%
+- **Final Project** – 10%
+
+## Contact Information
+
+**Instructor:** MR. Hussein Younis  
+**Email:** [hussein.younis@aaup.edu](mailto:hussein.younis@aaup.edu)
+
+If it is not appropriate for you, email me at hussein.younis@aaup.edu or talk to me after class.
+
+## How to Use This Book
+
+Each chapter contains concise theory, worked examples, SQL exercises, and practical projects. Interactive code blocks allow running SQL examples locally using your preferred database.
+
+## Getting Started
+
+Start with [Chapter 1: Introduction to Relational Databases](chapters/01_introduction.qmd).
+

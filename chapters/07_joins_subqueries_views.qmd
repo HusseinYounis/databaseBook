@@ -1,0 +1,144 @@
+# Chapter 6: Joins, Subqueries, and Views
+
+## Learning objectives
+
+- Understand and apply different join types (inner, left/right outer, full, cross)
+- Distinguish correlated from uncorrelated subqueries and choose the better-performing form
+- Use Common Table Expressions (CTEs), including recursive CTEs, to write clearer queries
+- Create and manage views and materialized views; understand their maintenance costs
+- Analyze query plans for join strategies and optimize join order and access paths
+
+---
+
+## 6.1 Join types and semantics
+
+- **Inner join:** returns matching rows from both sides
+- **Left/Right outer join:** include unmatched rows from the left/right side with NULLs
+- **Full outer join:** include unmatched rows from both sides (not supported natively in SQLite)
+- **Cross join:** Cartesian product
+
+**Examples:**
+
+```sql
+-- Inner join
+SELECT c.name, o.total
+FROM customers c
+JOIN orders o ON c.id = o.customer_id;
+
+-- Left join (customers even without orders)
+SELECT c.name, o.total
+FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id;
+```
+
+---
+
+## 6.2 Subqueries: correlated vs uncorrelated
+
+- **Uncorrelated subquery:** can be executed once and reused
+
+```sql
+SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders WHERE total > 50);
+```
+
+- **Correlated subquery:** refers to outer query columns; evaluated per row
+
+```sql
+SELECT c.name,
+       (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders_count
+FROM customers c;
+```
+
+Performance tip: correlated subqueries can be slower; often rewritable as joins or CTEs for better performance.
+
+---
+
+## 6.3 CTEs and recursive queries
+
+CTEs improve readability and can allow the planner to materialize intermediate results.
+
+```sql
+WITH recent_orders AS (
+  SELECT * FROM orders WHERE order_date >= '2026-01-01'
+)
+SELECT c.name, COUNT(r.id) AS recent_orders
+FROM customers c
+LEFT JOIN recent_orders r ON c.id = r.customer_id
+GROUP BY c.id, c.name;
+```
+
+Recursive CTEs example: hierarchical employee-manager relations (not shown here; see exercise).
+
+---
+
+## 6.4 Views and materialized views
+
+- **Views**: saved queries; compute on access; no storage
+- **Materialized views**: store results; require refresh; faster reads but higher maintenance cost
+
+Use cases: reporting, simplified APIs, permission scoping.
+
+---
+
+## 6.5 Join algorithms and practical performance
+
+- **Nested-loop join:** simple; scans inner for each outer row; good for small joins or indexed inner side
+- **Hash join:** builds hash table on smaller relation; probes with larger relation; efficient for equijoins
+- **Merge join:** requires sorted inputs (or indexes); efficient for range joins and large datasets
+
+In SQLite, the planner chooses between nested-loop and other strategies depending on indexes and statistics.
+
+**Practical tips:**
+- Ensure selective predicates are pushed down (WHERE before JOIN)
+- Create indexes on join keys for big tables
+- Aggregate or filter early to reduce intermediate sizes
+
+---
+
+## 6.6 Worked examples with `library.db`
+
+1) Find all authors and their total available copies (join + aggregation) — see Chapter 5 lab for the SQL.
+
+2) Convert correlated subquery to join: list customers with their order counts.
+
+```sql
+-- Correlated
+SELECT c.name, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders_count
+FROM customers c;
+
+-- Join rewrite
+SELECT c.name, COUNT(o.id) AS orders_count
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+GROUP BY c.id, c.name;
+```
+
+Use `EXPLAIN QUERY PLAN` to compare execution cost.
+
+---
+
+## 6.7 Exercises
+
+1. (Easy) Rewrite a correlated subquery counting orders per customer as a join; compare plans.
+2. (Medium) Using `library.db`, write a recursive CTE to compute the borrow history for a given borrower (assume a simple chain; here, simulate employee-manager if needed).
+3. (Advanced) For a large join between `orders` and `customers` on `customer_id`, propose an indexing strategy and explain why it helps.
+
+::: {.callout-tip collapse="true"}
+### Solutions (sketches)
+
+**1.** See worked example in 6.6.
+
+**2.** Recursive CTE (example using employees/managers):
+
+```sql
+WITH RECURSIVE managers(id, manager_id, level) AS (
+  SELECT id, manager_id, 0 FROM employees WHERE id = ? -- start id
+  UNION ALL
+  SELECT e.id, e.manager_id, m.level+1 FROM employees e JOIN managers m ON e.id = m.manager_id
+)
+SELECT * FROM managers;
+```
+
+**3.** Index `orders(customer_id)` to speed up joins and allow index scans; consider a covering index if query selects other columns frequently.
+:::
+

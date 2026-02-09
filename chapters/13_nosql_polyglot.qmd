@@ -1,0 +1,19 @@
+# Chapter 12: NoSQL, Polyglot Persistence, and When Not to Use RDBMS
+
+## Learning objectives
+- Compare relational and NoSQL models and when to choose each
+- Understand document, key-value, column-family, and graph databases
+- Learn strategies for polyglot persistence
+
+## Overview
+This chapter surveys NoSQL systems, their data models, and integration strategies alongside relational systems.
+
+## Outline
+- Overview of NoSQL categories
+- Trade-offs: consistency, scalability, and queryability
+- When to use polyglot persistence
+- Case studies and migration strategies
+
+## Exercises
+- Model a domain in both relational and document models and compare queries
+- Draft a migration plan for moving a workload to a distributed NoSQL store

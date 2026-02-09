@@ -1,0 +1,3 @@
+# Summary
+
+This book is a complete course on relational databases for engineering students. Each chapter contains theory, examples, and exercises. Use the chapter list in `_quarto.yml` to navigate.

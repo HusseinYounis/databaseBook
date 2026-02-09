@@ -1,0 +1,81 @@
+# Materials & Labs {.unnumbered}
+
+This page lists the practical resources, notebooks, scripts, and instructor materials included with the course. Open any item from the book to download or run locally.
+
+## Notebooks (student-facing)
+
+- `notebooks/library_lab.qmd` — Library lab (SQLite, pandas, visualization)
+- `notebooks/indexing_lab.qmd` — Indexing microbenchmarks and `EXPLAIN` investigation
+- `notebooks/transactions_lab.qmd` — Transactions lab (SQLite demo, Postgres instructions)
+
+## Example databases & scripts
+
+- `examples/library.db` — Pre-seeded SQLite database for the library lab
+- `examples/library_example.sql` — SQL to generate the library DB
+- `examples/library_solution.sql` — Example solution queries
+- `examples/library_lab.zip` — Zip bundle with DB, scripts, and notebook
+- `examples/indexing_bench.py` — Microbenchmark script (CSV/JSON/PNG outputs)
+- `examples/indexing_results.csv` — Example outputs from a run (if present)
+- `examples/indexing_results.json` — Example JSON output
+- `examples/indexing_plot.png` — Example plot of results
+
+## Transactions demos
+
+- `examples/transactions_example.sql` — DB schema for transactions lab
+- `examples/transactions_demo.py` — SQLite concurrency demo (lost update + safe transfer)
+- `examples/transactions_demo_pg.py` — PostgreSQL isolation anomalies demo (requires `psycopg2`)
+- `examples/transactions.db` — Seeded DB used by the SQLite demo (created on demo run)
+
+## Instructor materials
+
+- `materials/lecture_06_slides.qmd` — Reveal.js slides for lecture on joins & views
+- `materials/lecture_06_notes.qmd` — Expanded instructor notes and hints
+- `materials/indexing_lab_sheet.qmd` — Printable worksheet for the indexing lab
+
+## Assignments & tests
+
+- `assignments/library_project_spec.md` — Project specification and deliverables
+- `assignments/library_project_rubric.md` — Grading rubric and late policy
+- `tests/run_library_tests.py` — Automated test harness for basic query checks
+
+## Quick run instructions
+
+- To create the library DB from SQL:
+
+```bash
+sqlite3 examples/library.db < examples/library_example.sql
+```
+
+- Run the library notebook (Quarto):
+
+```bash
+quarto preview notebooks/library_lab.qmd
+```
+
+- Run the indexing benchmark and save outputs:
+
+```bash
+python examples/indexing_bench.py --csv examples/indexing_results.csv --json examples/indexing_results.json --plot examples/indexing_plot.png
+```
+
+- Run the transactions demo (SQLite):
+
+```bash
+python examples/transactions_demo.py
+```
+
+- Run the Postgres demo (optional):
+
+```bash
+pip install psycopg2-binary
+# configure PGHOST/PGUSER/PGPASSWORD/PGDATABASE then
+python examples/transactions_demo_pg.py
+```
+
+- Run the automated tests for the project:
+
+```bash
+python tests/run_library_tests.py
+```
+
+***

@@ -1,0 +1,237 @@
+# Chapter 3: SQL Basics
+
+## Learning objectives
+
+- Understand basic SQL data definition and data manipulation operations (DDL/DML)
+- Write `SELECT` queries that project, filter, sort, and aggregate data
+- Create tables with appropriate data types, keys, and constraints
+- Use joins to combine data from multiple tables
+- Practice writing robust SQL using a small example dataset (SQLite)
+
+> **Note:** Examples target `SQLite` for reproducibility; minor syntax differences may exist for other DBMS (PostgreSQL, MySQL).
+
+---
+
+## 3.1 Quick reference: SQL categories
+
+- **DDL (Data Definition Language):** `CREATE`, `ALTER`, `DROP` (schema changes)
+- **DML (Data Manipulation Language):** `SELECT`, `INSERT`, `UPDATE`, `DELETE` (working with data)
+- **DCL (Data Control Language):** `GRANT`, `REVOKE` (permissions)
+- **TCL (Transaction Control):** `BEGIN`, `COMMIT`, `ROLLBACK`
+
+---
+
+## 3.2 Example schema and dataset
+
+We'll use a small `sales` schema to illustrate. Create two tables: `customers` and `orders`.
+
+```sql
+-- Customers table
+CREATE TABLE customers (
+  id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  email TEXT UNIQUE,
+  city TEXT
+);
+
+-- Orders table
+CREATE TABLE orders (
+  id INTEGER PRIMARY KEY,
+  customer_id INTEGER NOT NULL,
+  order_date TEXT NOT NULL, -- ISO format: YYYY-MM-DD
+  total NUMERIC NOT NULL,
+  status TEXT NOT NULL,
+  FOREIGN KEY (customer_id) REFERENCES customers(id)
+);
+
+-- Insert sample data
+INSERT INTO customers (name, email, city) VALUES
+  ('Alice', 'alice@example.com', 'Cairo'),
+  ('Bob', 'bob@example.com', 'Amman'),
+  ('Carol', 'carol@example.com', 'Alexandria');
+
+INSERT INTO orders (customer_id, order_date, total, status) VALUES
+  (1, '2026-01-10', 120.00, 'shipped'),
+  (2, '2026-01-12', 45.50, 'processing'),
+  (1, '2026-02-01', 75.25, 'delivered');
+```
+
+---
+
+## 3.3 Basic queries: `SELECT`
+
+- Projection (select columns):
+
+```sql
+SELECT name, email FROM customers;
+```
+
+- Filtering with `WHERE`:
+
+```sql
+SELECT name FROM customers WHERE city = 'Cairo';
+```
+
+- Sorting with `ORDER BY`:
+
+```sql
+SELECT id, total FROM orders ORDER BY total DESC;
+```
+
+- Limiting rows (SQLite uses `LIMIT`):
+
+```sql
+SELECT * FROM orders ORDER BY order_date DESC LIMIT 5;
+```
+
+---
+
+## 3.4 Aggregation: `GROUP BY` and aggregates
+
+- Count, sum, average:
+
+```sql
+SELECT customer_id, COUNT(*) AS orders_count, SUM(total) AS total_spent
+FROM orders
+GROUP BY customer_id;
+```
+
+- Filtering groups with `HAVING`:
+
+```sql
+SELECT customer_id, SUM(total) AS total_spent
+FROM orders
+GROUP BY customer_id
+HAVING SUM(total) > 100;
+```
+
+---
+
+## 3.5 Joins: combining tables
+
+- Inner join:
+
+```sql
+SELECT c.name, o.order_date, o.total
+FROM customers c
+JOIN orders o ON c.id = o.customer_id;
+```
+
+- Left (outer) join:
+
+```sql
+SELECT c.name, o.id AS order_id
+FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id;
+```
+
+- Aggregation with joins (e.g., customers and their totals):
+
+```sql
+SELECT c.name, COALESCE(SUM(o.total), 0) AS total_spent
+FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id
+GROUP BY c.id, c.name;
+```
+
+---
+
+## 3.6 Inserting, updating, deleting
+
+```sql
+-- Insert
+INSERT INTO customers (name, email) VALUES ('Dave', 'dave@example.com');
+
+-- Update
+UPDATE customers SET city = 'Cairo' WHERE name = 'Alice';
+
+-- Delete
+DELETE FROM orders WHERE id = 2;
+```
+
+---
+
+## 3.7 Writing safe SQL: use constraints and transactions
+
+- Enforce integrity with `UNIQUE`, `NOT NULL`, `FOREIGN KEY` constraints
+- Use transactions to group changes:
+
+```sql
+BEGIN TRANSACTION;
+UPDATE accounts SET balance = balance - 100 WHERE id = 1;
+UPDATE accounts SET balance = balance + 100 WHERE id = 2;
+COMMIT;
+```
+
+---
+
+## 3.8 Exercises (varying difficulty)
+
+1. (Easy) List all customers who live in 'Cairo'.
+2. (Easy) Show orders with total > 50 and their customer's name.
+3. (Intermediate) Find the customer who spent the most (name and amount).
+4. (Intermediate) Add an `address` column to `customers` and populate it for Alice.
+5. (Advanced) For each city, compute the number of customers and the total amount ordered.
+6. (Advanced/Project) Design a normalized schema to support products and order items (order line items) and write a query to compute top-selling products by revenue.
+
+::: {.callout-tip collapse="true"}
+## Solutions (do not peek until you've attempted the exercises)
+
+**1.**
+```sql
+SELECT name FROM customers WHERE city = 'Cairo';
+```
+
+**2.**
+```sql
+SELECT o.id, o.total, c.name
+FROM orders o
+JOIN customers c ON c.id = o.customer_id
+WHERE o.total > 50;
+```
+
+**3.**
+```sql
+SELECT c.name, SUM(o.total) AS total_spent
+FROM customers c
+JOIN orders o ON c.id = o.customer_id
+GROUP BY c.id
+ORDER BY total_spent DESC
+LIMIT 1;
+```
+
+**4.**
+```sql
+ALTER TABLE customers ADD COLUMN address TEXT;
+UPDATE customers SET address = '123 Nile St' WHERE name = 'Alice';
+```
+
+**5.**
+```sql
+SELECT c.city, COUNT(DISTINCT c.id) AS customers_count, COALESCE(SUM(o.total),0) AS total_orders
+FROM customers c
+LEFT JOIN orders o ON c.id = o.customer_id
+GROUP BY c.city;
+```
+
+**6.** (outline)
+- Create `products` and `order_items` tables (with product_id, order_id, quantity, unit_price)
+- Aggregate revenue: `SUM(quantity * unit_price)` grouped by product
+
+```sql
+SELECT p.name, SUM(oi.quantity * oi.unit_price) AS revenue
+FROM products p
+JOIN order_items oi ON p.id = oi.product_id
+GROUP BY p.id, p.name
+ORDER BY revenue DESC;
+```
+:::
+
+---
+
+## Further reading & references
+
+- SQL basics: SQLite documentation — https://sqlite.org/docs.html
+- PostgreSQL docs: https://www.postgresql.org/docs/
+- Recommended textbook: Elmasri & Navathe — Fundamentals of Database Systems
+

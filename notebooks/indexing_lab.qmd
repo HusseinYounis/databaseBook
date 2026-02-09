@@ -1,0 +1,47 @@
+---
+title: "Indexing Lab: Microbenchmarks and Index Design"
+format: html
+editor: visual
+---
+
+This notebook runs the `examples/indexing_bench.py` script, shows `EXPLAIN QUERY PLAN` output, and visualizes timing changes.
+
+## 1. Run the microbenchmark script
+
+```{python}
+import subprocess
+subprocess.run(['python','examples/indexing_bench.py'], check=True)
+```
+
+## 2. Inspect query plans (before/after)
+
+```{python}
+import sqlite3
+con = sqlite3.connect('examples/library.db')
+cur = con.cursor()
+q = "SELECT b.title, COUNT(c.copy_id) AS copies FROM books b LEFT JOIN copies c ON b.isbn = c.isbn GROUP BY b.isbn;"
+print('EXPLAIN QUERY PLAN BEFORE:')
+for row in cur.execute('EXPLAIN QUERY PLAN ' + q):
+    print(row)
+
+# Ensure index exists
+cur.execute('CREATE INDEX IF NOT EXISTS ix_copies_isbn ON copies(isbn);')
+con.commit()
+print('\nEXPLAIN QUERY PLAN AFTER:')
+for row in cur.execute('EXPLAIN QUERY PLAN ' + q):
+    print(row)
+con.close()
+```
+
+## 3. Visualize microbenchmark results
+
+(Results printed by the script; re-run and capture outputs if needed.)
+
+---
+
+## Exercises
+
+- Run `examples/indexing_bench.py` several times and verify reproducibility. Try adding a composite index `(isbn, status)` and re-run.
+- Propose a minimal index set to speed up a reporting query and measure space costs using `PRAGMA page_count` and `PRAGMA page_size`.
+
+***

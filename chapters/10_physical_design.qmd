@@ -1,0 +1,19 @@
+# Chapter 9: Physical Design and Storage
+
+## Learning objectives
+- Understand storage layouts, pages, and buffer management
+- Learn how physical design impacts performance and scale
+- Know trade-offs between normalization and denormalization
+
+## Overview
+This chapter covers physical aspects of database storage, file organization, and how design choices affect I/O and performance.
+
+## Outline
+- Storage pages, extents, and file layout
+- Buffer management and caching
+- Partitioning and sharding basics
+- Denormalization trade-offs for performance
+
+## Exercises
+- Analyze table sizes and propose partitioning or clustering strategies
+- Measure I/O for queries with different physical layouts

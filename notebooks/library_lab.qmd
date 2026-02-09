@@ -1,0 +1,83 @@
+---
+title: "Library Lab: SQL & Analysis with SQLite"
+format: html
+editor: visual
+---
+
+This notebook uses the pre-seeded `examples/library.db` SQLite database to run queries, explore results, and produce simple visualizations. If you don't have `pandas` or `matplotlib` installed, install them with `pip install pandas matplotlib` (or `conda install pandas matplotlib`).
+
+## 1. Connect to the database and inspect tables
+
+```{python}
+import sqlite3
+import pandas as pd
+
+DB = 'examples/library.db'
+con = sqlite3.connect(DB)
+
+# List tables
+tables = pd.read_sql("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;", con)
+print(tables)
+```
+
+## 2. Load dataframes for main entities
+
+```{python}
+books = pd.read_sql('SELECT * FROM books;', con)
+authors = pd.read_sql('SELECT * FROM authors;', con)
+book_authors = pd.read_sql('SELECT * FROM book_authors;', con)
+copies = pd.read_sql('SELECT * FROM copies;', con)
+borrowers = pd.read_sql('SELECT * FROM borrowers;', con)
+loans = pd.read_sql('SELECT * FROM loans;', con)
+
+books.head()
+```
+
+## 3. Example query: books with authors
+
+```{python}
+query = '''
+SELECT b.title, group_concat(a.name, ', ') AS authors
+FROM books b
+LEFT JOIN book_authors ba ON b.isbn = ba.isbn
+LEFT JOIN authors a ON ba.author_id = a.id
+GROUP BY b.isbn, b.title;
+'''
+
+book_authors_df = pd.read_sql(query, con)
+book_authors_df
+```
+
+## 4. Visualization: number of copies per book
+
+```{python}
+import matplotlib.pyplot as plt
+
+copies_per_book = pd.read_sql('SELECT b.title, COUNT(c.copy_id) AS copies FROM books b LEFT JOIN copies c ON b.isbn = c.isbn GROUP BY b.isbn;', con)
+
+fig, ax = plt.subplots(figsize=(8,4))
+ax.bar(copies_per_book['title'], copies_per_book['copies'])
+ax.set_ylabel('Number of copies')
+ax.set_title('Copies per book')
+plt.xticks(rotation=20, ha='right')
+plt.tight_layout()
+plt.show()
+```
+
+## 5. Exercises (lab)
+
+- List currently loaned copies and borrower names (return_date IS NULL). Try to write the SQL and run it.
+- Find overdue loans relative to today.
+- Add a new borrower and loan a copy to them, then verify via query.
+
+```{python}
+# Example: currently loaned copies
+active_loans = pd.read_sql("SELECT l.loan_id, c.copy_id, b.title, bor.name, l.loan_date, l.due_date FROM loans l JOIN copies c ON l.copy_id = c.copy_id JOIN books b ON c.isbn = b.isbn JOIN borrowers bor ON l.borrower_id = bor.id WHERE l.return_date IS NULL;", con)
+active_loans
+```
+
+When finished, close the connection:
+
+```{python}
+con.close()
+```

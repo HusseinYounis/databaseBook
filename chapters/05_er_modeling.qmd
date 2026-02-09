@@ -1,0 +1,1409 @@
+# Chapter 4: ER Modeling & Normalization
+
+## Learning objectives
+
+- Collect and analyze requirements to identify entities and relationships
+- Draw Entity-Relationship (ER) diagrams and express cardinality and participation constraints
+- Translate ER models to relational schemas (including weak and associative entities)
+- Apply normalization and justify decomposition choices
+- Use Mermaid diagrams to illustrate conceptual models
+
+---
+
+## 4.1 Requirements analysis and domain modeling
+
+Good models start from clear requirements. Effective steps:
+
+1. Identify important **nouns** (likely entities) and **verbs** (relationships).
+2. Determine key attributes for each entity and candidate keys.
+3. Sketch relationships and note cardinalities (1:1, 1:N, M:N) and participation (optional/mandatory).
+4. Iterate with stakeholders and refine until examples map cleanly to model.
+
+::: {.callout-tip}
+**Tip:** Use concrete scenarios (sample transactions) to validate your model: write two or three example tuples and ensure the model can represent them.
+:::
+
+---
+
+## 4.2 ER Diagram Components and Notations
+
+Entity-Relationship (ER) diagrams are visual tools for modeling database schemas. Different notations exist (Chen notation, Crow's Foot, UML, Min-Max), each with unique symbols and conventions. Understanding these notations is crucial for reading and creating ER diagrams.
+
+### 4.2.1 ER Diagram Shapes and Their Meanings
+
+::: {.panel-tabset}
+
+## Basic Shapes (Chen Notation)
+
+**Chen notation** is the original ER notation developed by Peter Chen in 1976.
+
+| Shape | Meaning | Example |
+|-------|---------|---------|
+| **Rectangle** | Entity (strong entity) | `CUSTOMER`, `PRODUCT`, `ORDER` |
+| **Double Rectangle** | Weak Entity | `ORDER_ITEM` (depends on `ORDER`) |
+| **Diamond** | Relationship | `places` (between CUSTOMER and ORDER) |
+| **Double Diamond** | Identifying Relationship | Relationship that identifies weak entity |
+| **Ellipse** | Attribute | `name`, `email`, `price` |
+| **Double Ellipse** | Multivalued Attribute | `phone_numbers` (a customer can have multiple phones) |
+| **Dashed Ellipse** | Derived Attribute | `age` (calculated from `birth_date`) |
+| **Composite Attribute** | Ellipse with sub-ellipses | `address` → `street`, `city`, `zip_code` |
+| **Underlined Attribute** | Primary Key | <u>`customer_id`</u>, <u>`isbn`</u> |
+| **Partial Key** | Dashed underline | <u style="border-bottom: 2px dashed;">`item_number`</u> (in weak entity) |
+
+**Visual Example (Chen Notation):**
+
+```{mermaid}
+graph TD
+    CUSTOMER["CUSTOMER<br/>(Strong Entity - Rectangle)"]
+    ORDER["ORDER<br/>(Strong Entity - Rectangle)"]
+    name(("name<br/>(Simple Attribute)"))
+    email(("email<br/>(Simple Attribute)"))
+    phones(("⟨phone_numbers⟩<br/>(Multivalued Attribute)"))
+    places{"places<br/>(Relationship - Diamond)"}
+    
+    CUSTOMER --- name
+    CUSTOMER --- email
+    CUSTOMER --- phones
+    CUSTOMER --- places
+    places --- ORDER
+    
+    style CUSTOMER fill:#e1f5ff
+    style ORDER fill:#e1f5ff
+    style places fill:#ffe1e1
+```
+
+## Crow's Foot Notation
+
+**Crow's Foot notation** (also called Information Engineering notation) uses lines with symbols at the ends to represent cardinality and participation.
+
+**Symbol Meanings:**
+
+| Symbol | Meaning | Description |
+|--------|---------|-------------|
+| **\|** (bar) | One | Exactly one |
+| **○** (circle) | Zero | Optional (zero or...) |
+| **\|○** | Zero or One | Optional, at most one |
+| **\|<** (crow's foot) | Many | One or more |
+| **○<** | Zero or Many | Optional, any number including zero |
+
+**Visual Representation:**
+
+```{mermaid}
+erDiagram
+    CUSTOMER ||--o{ ORDER : "places (1:many)"
+```
+
+**Reading:** One Customer places Many Orders
+
+**Complete Notation Guide:**
+
+| Symbol | Meaning | Description |
+|--------|---------|-------------|
+| `│` (bar) | One | Mandatory One (exactly one) |
+| `○` (circle) | Zero | Optional (zero or...) |
+| `│○` | Zero or One | Optional One |
+| `│<` (crow's foot) | Many | Mandatory Many (one or more) |
+| `○<` | Many Optional | Optional Many (zero or more) |
+
+## UML Class Diagram Notation
+
+**UML** (Unified Modeling Language) represents entities as classes and relationships with lines and multiplicity notation.
+
+**Multiplicity Notation:**
+
+| Notation | Meaning |
+|----------|---------|
+| `1` | Exactly one |
+| `0..1` | Zero or one |
+| `*` or `0..*` | Zero or many |
+| `1..*` | One or many |
+| `m..n` | Between m and n |
+
+**Visual Example:**
+
+```{mermaid}
+classDiagram
+    Customer "1" --> "*" Order : places
+    class Customer {
+        +int id
+        +string name
+        +string email
+    }
+    class Order {
+        +int id
+        +Date date
+        +decimal total
+    }
+```
+
+**Reading:** One Customer has Many (0..*) Orders
+
+## Min-Max Notation
+
+**Min-Max notation** (also called (min, max) notation) explicitly specifies the minimum and maximum number of relationship instances.
+
+**Format:** `(min, max)` where:
+- `min` = minimum participation (usually 0 or 1)
+- `max` = maximum participation (usually 1 or N for many)
+
+**Common Patterns:**
+
+| Notation | Meaning |
+|----------|---------|
+| `(0,1)` | Optional, at most one |
+| `(1,1)` | Mandatory, exactly one |
+| `(0,N)` or `(0,*)` | Optional, any number |
+| `(1,N)` or `(1,*)` | Mandatory, at least one |
+
+**Visual Example:**
+
+```
+CUSTOMER ──(1,1)── places ──(0,N)── ORDER
+
+Reading:
+- Each Customer (1,1) places: must place at least 1 order, can place 1 order
+- places (0,N) Order: an order involves 0 or more... wait, this reads from Order's perspective
+- Actually: Each Order (1,1) is placed by exactly one Customer
+- Each Customer (0,N) can place zero or many Orders
+```
+
+**More precise:**
+
+```
+        (0,N)        places        (1,1)
+CUSTOMER ─────────── ◇ ──────────── ORDER
+
+Reading from CUSTOMER side: Customer participates 0 to N times (can place 0 or many orders)
+Reading from ORDER side: Order participates 1 to 1 time (each order is placed by exactly 1 customer)
+```
+
+:::
+
+### 4.2.2 Entity Types and Attributes
+
+::: {.panel-tabset}
+
+## Strong Entity
+
+A **strong entity** exists independently and has its own primary key.
+
+**Characteristics:**
+- Has a unique identifier (primary key)
+- Does not depend on another entity for existence
+- Represented by a single rectangle (Chen) or regular box (Crow's Foot)
+
+**Example:**
+
+```{mermaid}
+classDiagram
+    class CUSTOMER {
+        <<Strong Entity>>
+        +customer_id PK
+        +name
+        +email
+        +phone
+    }
+```
+
+## Weak Entity
+
+A **weak entity** depends on a strong entity (owner) for its existence and identification.
+
+**Characteristics:**
+- Cannot exist without its owner entity
+- Has a **partial key** (discriminator) that uniquely identifies it within the owner's context
+- Primary key = Owner's PK + Partial Key
+- Represented by double rectangle (Chen) or dashed box (Crow's Foot)
+
+**Example:**
+
+```{mermaid}
+erDiagram
+    ORDER ||--o{ ORDER_ITEM : "owns (identifying)"
+    ORDER {
+        int order_id PK
+        date date
+        decimal total
+    }
+    ORDER_ITEM {
+        int order_id PK "From owner"
+        int item_num PK "Partial key"
+        int quantity
+        decimal price
+    }
+```
+
+**Real-World Example: Hotel Rooms**
+
+```{mermaid}
+erDiagram
+    HOTEL ||--o{ ROOM : "has"
+    HOTEL {
+        int hotelID PK
+        string name
+        string city
+    }
+    ROOM {
+        int hotelID PK "From HOTEL"
+        string roomNumber PK "Partial key"
+        int floor
+        string bedType
+    }
+```
+
+**Explanation:** Room 101 means nothing without knowing which hotel. Combined key: (hotelID, roomNumber) uniquely identifies a room.
+
+## Attribute Types
+
+**1. Simple (Atomic) Attribute**
+
+Cannot be divided into smaller parts.
+
+```
+Examples: name, price, quantity, date
+```
+
+**2. Composite Attribute**
+
+Can be divided into sub-attributes.
+
+```{mermaid}
+graph TD
+    A[address] --> B[street]
+    A --> C[city]
+    A --> D[state]
+    A --> E[zip_code]
+    
+    F[name] --> G[first_name]
+    F --> H[middle_name]
+    F --> I[last_name]
+    
+    style A fill:#fff4e6
+    style F fill:#fff4e6
+```
+
+**3. Single-Valued Attribute**
+
+Has only one value for each entity instance.
+
+```
+Examples: birthdate, email (assuming one email per customer), SSN
+```
+
+**4. Multi-Valued Attribute**
+
+Can have multiple values for a single entity instance.
+
+```
+Examples:
+- phone_numbers (home, work, mobile)
+- degrees (B.S., M.S., Ph.D.)
+- skills (Python, SQL, Java)
+
+Notation: Double ellipse in Chen notation
+Storage: Separate table in relational model
+```
+
+**5. Derived Attribute**
+
+Calculated from other attributes; not stored directly.
+
+```
+Examples:
+- age (derived from birth_date)
+- total_price (derived from unit_price × quantity)
+- years_employed (derived from hire_date)
+
+Notation: Dashed ellipse in Chen notation
+Implementation: Computed field or view in database
+```
+
+**6. Key Attribute**
+
+Uniquely identifies entity instances.
+
+```
+Types:
+- Primary Key: Chosen unique identifier (underlined)
+- Candidate Key: Any attribute(s) that could be primary key
+- Composite Key: Multiple attributes forming key
+- Partial Key: Part of weak entity's key (dashed underline)
+```
+
+:::
+
+### 4.2.3 Relationships and Cardinality
+
+::: {.panel-tabset}
+
+## Relationship Basics
+
+A **relationship** represents an association between two or more entities.
+
+**Components:**
+- **Relationship name**: Verb or verb phrase (e.g., `works_for`, `enrolls_in`, `manages`)
+- **Entities involved**: 2 (binary), 3 (ternary), or more
+- **Cardinality**: How many instances can participate
+- **Participation**: Whether participation is mandatory or optional
+
+**Example:**
+
+```{mermaid}
+erDiagram
+    STUDENT ||--o{ COURSE : "enrolls_in"
+```
+
+**Reads:** "Student enrolls in Course"
+
+## Cardinality Types
+
+**Cardinality** defines the numerical relationship between entity instances.
+
+**1. One-to-One (1:1)**
+
+One instance of Entity A relates to at most one instance of Entity B, and vice versa.
+
+```{mermaid}
+erDiagram
+    PERSON ||--o| PERSON : "married_to (1:1)"
+```
+
+**Notation Comparison:**
+- **Chen:** PERSON ───1─── married_to ───1─── PERSON
+- **Crow's Foot:** `│──────│` (one-to-one)
+- **Min-Max:** PERSON ───(0,1)─── married_to ───(0,1)─── PERSON
+
+**Example:** Each person is married to at most one other person.
+
+**Real-World Examples:**
+- Person ↔ Passport (one person has one passport)
+- Country ↔ Capital City (one country has one capital)
+- Employee ↔ Parking Spot (one employee assigned one spot)
+
+**2. One-to-Many (1:N)**
+
+One instance of Entity A relates to many instances of Entity B, but each B relates to only one A.
+
+```{mermaid}
+erDiagram
+    DEPARTMENT ||--|{ EMPLOYEE : "employs (1:N)"
+```
+
+**Notation Comparison:**
+- **Chen:** DEPARTMENT ───1─── employs ───N─── EMPLOYEE
+- **Crow's Foot:** `│────<│` (one-to-many)
+- **Min-Max:** DEPARTMENT ───(1,N)─── employs ───(1,1)─── EMPLOYEE
+
+**Example:** One department employs many employees; each employee works for one department.
+
+**Real-World Examples:**
+- Customer → Orders (one customer places many orders)
+- Teacher → Classes (one teacher teaches many classes)
+- Author → Books (one author writes many books)
+
+**3. Many-to-Many (M:N)**
+
+Many instances of Entity A relate to many instances of Entity B.
+
+```{mermaid}
+erDiagram
+    STUDENT }o--o{ COURSE : "enrolls_in (M:N)"
+```
+
+**Notation Comparison:**
+- **Chen:** STUDENT ───M─── enrolls_in ───N─── COURSE
+- **Crow's Foot:** `<│─────│<` (many-to-many)
+- **Min-Max:** STUDENT ───(0,N)─── enrolls_in ───(0,N)─── COURSE
+
+**Example:** Many students enroll in many courses; many courses have many students.
+
+**Real-World Examples:**
+- Students ↔ Courses (students take many courses; courses have many students)
+- Actors ↔ Movies (actors appear in many movies; movies have many actors)
+- Products ↔ Orders (products appear in many orders; orders contain many products)
+
+**Implementation Note:** M:N relationships require a **junction table** (associative entity) in the relational model:
+
+```sql
+-- Junction table for Student-Course
+CREATE TABLE Enrollments (
+    student_id INT,
+    course_id INT,
+    grade CHAR(2),
+    enrollment_date DATE,
+    PRIMARY KEY (student_id, course_id),
+    FOREIGN KEY (student_id) REFERENCES Students(id),
+    FOREIGN KEY (course_id) REFERENCES Courses(id)
+);
+```
+
+## Participation Constraints
+
+**Participation** determines whether an entity **must** participate in a relationship.
+
+**1. Total Participation (Mandatory)**
+
+Every entity instance **must** participate in the relationship.
+
+```{mermaid}
+erDiagram
+    EMPLOYEE ||--|{ DEPARTMENT : "works_for (total participation)"
+```
+
+**Notation Comparison:**
+- **Chen:** Double line `═══════` indicates total participation
+- **Crow's Foot:** Bar `│` on the line indicates mandatory
+- **Min-Max:** min = 1 indicates total participation
+
+**Reading:** Every employee MUST work for a department.
+
+**Real-World Examples:**
+- Every *Employee* must work_for a *Department* (total participation)
+- Every *Order* must be placed_by a *Customer* (total participation)
+- Every *Course* must be taught_by an *Instructor* (total participation)
+
+**2. Partial Participation (Optional)**
+
+Entity instances **may or may not** participate in the relationship.
+
+```{mermaid}
+erDiagram
+    EMPLOYEE ||--o| DEPARTMENT : "manages (partial participation)"
+```
+
+**Notation Comparison:**
+- **Chen:** Single line `─────` indicates partial participation
+- **Crow's Foot:** Circle `○` indicates optional (partial)
+- **Min-Max:** min = 0 indicates partial participation
+
+**Reading:** An employee may or may not manage a department.
+
+**Real-World Examples:**
+- A *Customer* may place *Orders* (partial – new customers haven't ordered yet)
+- An *Employee* may manage a *Department* (partial – not all employees are managers)
+- A *Student* may enroll_in *Courses* (partial – new students haven't enrolled yet)
+
+## Complete Cardinality Examples
+
+**Example 1: University Database**
+
+```{mermaid}
+erDiagram
+    EMPLOYEE ||--|{ DEPARTMENT : "works_for (1:1 to 1:N)"
+```
+
+**Reading:**
+- Left side (1,1): Each EMPLOYEE must work for exactly 1 DEPARTMENT (total participation)
+- Right side (1,N): Each DEPARTMENT employs 1 or more EMPLOYEEs (total participation)
+
+**Notation:** Min-Max (1,1) → (1,N) | Crow's Foot: `│────<│`
+
+**Example 2: Customer Orders**
+
+```{mermaid}
+erDiagram
+    CUSTOMER ||--o{ ORDER : "places (1 to 0..N)"
+```
+
+**Reading:**
+- Left side (0,N): Each CUSTOMER may place 0 or many ORDERs (partial participation)
+- Right side (1,1): Each ORDER must be placed by exactly 1 CUSTOMER (total participation)
+
+**Notation:** Min-Max (0,N) → (1,1) | Crow's Foot: `○<────│`
+
+**Example 3: Many-to-Many with Attributes**
+
+```{mermaid}
+erDiagram
+    STUDENT }o--o{ COURSE : "enrolls_in (M:N)"
+    STUDENT ||--o{ ENROLLMENT : has
+    COURSE ||--o{ ENROLLMENT : includes
+    ENROLLMENT {
+        int student_id PK
+        int course_id PK
+        string grade
+        date enrollment_date
+    }
+```
+
+**Explanation:** M:N relationships require a **junction table** (ENROLLMENT) with relationship attributes (grade, enrollment_date).
+
+:::
+
+### 4.2.4 Reading ER Diagrams in Different Notations
+
+::: {.panel-tabset}
+
+## Chen Notation Reading Guide
+
+**Format:**
+
+```{mermaid}
+graph LR
+    E1[Entity1] -->|cardinality1<br/>participation1| R{Relationship}
+    R -->|cardinality2<br/>participation2| E2[Entity2]
+```
+
+**Reading Steps:**
+
+1. **Identify entities** (rectangles)
+2. **Find relationship** (diamond)
+3. **Check cardinality** (1, N, M near each entity)
+4. **Check participation** (single line = partial, double line = total)
+
+**Example:**
+
+```{mermaid}
+erDiagram
+    CUSTOMER ||--o{ ORDER : "places (partial to total)"
+```
+
+**Reading:**
+- "Customer places Order"
+- One CUSTOMER can place Many (N) ORDERs [cardinality from Customer's perspective]
+- Each ORDER must be placed by exactly One (1) CUSTOMER [cardinality from Order's perspective]
+- Customer participation is partial (single line) – not all customers have placed orders
+- Order participation is total (double line) – every order must have a customer
+
+**Min-Max Equivalent:**
+- Customer: min=0, max=N (can place 0 or many orders)
+- Order: min=1, max=1 (must be placed by exactly 1 customer)
+
+## Crow's Foot Reading Guide
+
+**Symbol Cheat Sheet:**
+
+| Left symbols | Right symbols | Meaning |
+|--------------|---------------|----------|
+| `│` (bar) | `│` | Mandatory One (exactly one) |
+| `○` (circle) | `○` | Optional (zero or one) |
+| `│<` (crow's foot) | `│<` | Mandatory Many (one or more) |
+| `○<` | `○<` | Optional Many (zero or more) |
+
+**Reading Steps:**
+
+1. **Start from one entity**
+2. **Read the symbols near the OTHER entity**
+3. **Translate:**
+   - Circle (○) = "zero or..."
+   - Bar (│) = "exactly one"
+   - Crow's foot (<) = "many"
+
+**Example 1: One-to-Many**
+
+```{mermaid}
+erDiagram
+    DEPARTMENT ||--|{ EMPLOYEE : "has"
+```
+
+**Reading LEFT to RIGHT:**
+- From DEPARTMENT side: Look at EMPLOYEE end → `│<` (many)
+- "One Department has Many Employees" (at least one employee)
+
+**Reading RIGHT to LEFT:**
+- From EMPLOYEE side: Look at DEPARTMENT end → `│` (one)
+- "Each Employee works for One Department" (exactly one)
+
+**Complete:** "Each Department has one or more Employees; Each Employee works for exactly one Department."
+
+**Example 2: Optional Relationship**
+
+```{mermaid}
+erDiagram
+    EMPLOYEE ||--o| PARKING_SPOT : "assigned_to"
+```
+
+**Reading:**
+- From EMPLOYEE side: `○│` = "Employee may have at most one Parking Spot" (optional)
+- From PARKING_SPOT side: `│` = "Each Parking Spot is assigned to exactly one Employee" (mandatory)
+
+**Example 3: Many-to-Many (with Junction)**
+
+```{mermaid}
+erDiagram
+    STUDENT }|--|{ COURSE : "enrolls_in"
+```
+
+**Reading:**
+- From STUDENT side: `│<` = "Student enrolls in many Courses" (at least one)
+- From COURSE side: `│<` = "Course has many Students" (at least one)
+
+## UML Notation Reading Guide
+
+**Format:**
+
+```
+Entity1 ── multiplicity1 ── Association ── multiplicity2 ── Entity2
+```
+
+**Multiplicity Values:**
+
+| Symbol | Meaning |
+|--------|---------|
+| `1` | Exactly one |
+| `0..1` | Zero or one |
+| `*` or `0..*` | Zero or more |
+| `1..*` | One or more |
+| `n..m` | Between n and m |
+
+**Reading Steps:**
+
+1. **Read multiplicity near Entity1** = how many Entity1 instances for each Entity2
+2. **Read multiplicity near Entity2** = how many Entity2 instances for each Entity1
+
+**Example 1:**
+
+```
+Customer ───1───────────*─── Order
+
+Reading:
+- Near Customer: 1 = "Each Order is placed by exactly 1 Customer"
+- Near Order: * = "Each Customer can place 0 or more Orders"
+
+Complete: "One Customer places Many Orders" (1:N)
+```
+
+**Example 2:**
+
+```
+Employee ───1───manages───0..1─── Department
+
+Reading:
+- Near Employee: 1 = "Each Department is managed by exactly 1 Employee"
+- Near Department: 0..1 = "Each Employee manages 0 or 1 Department"
+
+Complete: "One Employee may manage at most one Department; Each Department is managed by exactly one Employee" (1:1 optional)
+```
+
+**Example 3:**
+
+```{mermaid}
+classDiagram
+    Student "*" --> "*" Course : enrolled_in
+```
+
+**Reading:**
+- Near Student: `*` = "Each Course has 0 or more Students"
+- Near Course: `*` = "Each Student enrolls in 0 or more Courses"
+
+**Complete:** "Many-to-Many relationship: Students enroll in multiple Courses; Courses have multiple Students"
+
+## Min-Max Notation Reading Guide
+
+**Format:**
+
+```{mermaid}
+graph LR
+    E1[Entity1] -->|"(min1, max1)"| R[Relationship]
+    R -->|"(min2, max2)"| E2[Entity2]
+```
+
+**Reading Rules:**
+
+- **(min, max)** describes participation **of that entity** in the relationship
+- **min** = minimum number of relationship instances (usually 0 or 1)
+- **max** = maximum number of relationship instances (usually 1 or N/*)
+
+**Example 1:**
+
+```
+CUSTOMER ───(1,N)─── places ───(1,1)─── ORDER
+
+Reading from CUSTOMER side:
+- (1,N) = Customer must place at least 1 order, can place N orders
+- Wait, this seems wrong for real-world...
+
+Actually, the notation should be:
+CUSTOMER ───(0,N)─── places ───(1,1)─── ORDER
+
+Reading correctly:
+- Customer side (0,N): Customer can place 0 or many orders (partial participation)
+- Order side (1,1): Each order must be placed by exactly 1 customer (total participation)
+```
+
+**Example 2:**
+
+```
+EMPLOYEE ───(1,1)─── works_for ───(1,N)─── DEPARTMENT
+
+Reading:
+- Employee side (1,1): Each employee must work for exactly 1 department
+- Department side (1,N): Each department must employ at least 1 employee, can employ many
+
+Translation: "Employees must work for one department; Departments employ multiple employees."
+```
+
+**Example 3:**
+
+```
+AUTHOR ───(1,N)─── writes ───(1,M)─── BOOK
+
+Reading:
+- Author side (1,N): Each author must write at least 1 book, can write many
+- Book side (1,M): Each book must have at least 1 author, can have many
+
+Translation: Many-to-Many, with total participation on both sides.
+```
+
+**Min-Max to Crow's Foot Conversion:**
+
+| Min-Max | Crow's Foot Symbol |
+|---------|-------------------|
+| (0,1) | ○│ (optional one) |
+| (1,1) | │ (mandatory one) |
+| (0,N) | ○< (optional many) |
+| (1,N) | │< (mandatory many) |
+
+:::
+
+### 4.2.5 Comprehensive Example with All Notations
+
+**Scenario:** University Course Registration System
+
+**Requirements:**
+- Students enroll in courses (many-to-many)
+- Courses are taught by instructors (many-to-one)
+- Departments offer courses (one-to-many)
+- Instructors work for departments (many-to-one)
+- Track enrollment with grade and date
+
+**Chen Notation (Conceptual):**
+
+Using diamond shapes for relationships, the system has:
+- STUDENT enrolls_in COURSE (M:N with grade, date attributes)
+- COURSE taught_by INSTRUCTOR (N:1)
+- INSTRUCTOR works_for DEPARTMENT (N:1)
+- DEPARTMENT offers COURSE (1:N)
+
+**Crow's Foot Notation:**
+
+```{mermaid}
+erDiagram
+    STUDENT }o--o{ ENROLLMENT : "has"
+    COURSE }o--o{ ENROLLMENT : "includes"
+    INSTRUCTOR ||--o{ COURSE : "teaches"
+    DEPARTMENT ||--o{ INSTRUCTOR : "employs"
+    DEPARTMENT ||--o{ COURSE : "offers"
+    
+    STUDENT {
+        int student_id PK
+        string name
+        string email
+        string major
+    }
+    ENROLLMENT {
+        int student_id PK
+        int course_id PK
+        string grade
+        date enrollment_date
+    }
+    COURSE {
+        int course_id PK
+        string code
+        string title
+        int credits
+        int instructor_id FK
+        int department_id FK
+    }
+    INSTRUCTOR {
+        int instructor_id PK
+        string name
+        string email
+        int department_id FK
+    }
+    DEPARTMENT {
+        int dept_id PK
+        string name
+        string building
+    }
+```
+
+**Min-Max Notation (Participation Constraints):**
+
+- STUDENT (0,N) enrolls (0,N) COURSE - Partial both sides
+- COURSE (1,1) taught_by (0,N) INSTRUCTOR - Course must have instructor
+- INSTRUCTOR (1,1) works_for (1,N) DEPARTMENT - Total participation
+- DEPARTMENT (1,N) offers (1,1) COURSE - Department must offer courses
+
+**Translation to Relational Schema:**
+
+```sql
+CREATE TABLE Students (
+    student_id INT PRIMARY KEY,
+    name VARCHAR(100),
+    email VARCHAR(100),
+    major VARCHAR(50)
+);
+
+CREATE TABLE Instructors (
+    instructor_id INT PRIMARY KEY,
+    name VARCHAR(100),
+    email VARCHAR(100),
+    department_id INT NOT NULL,
+    FOREIGN KEY (department_id) REFERENCES Departments(id)
+);
+
+CREATE TABLE Departments (
+    dept_id INT PRIMARY KEY,
+    name VARCHAR(100),
+    building VARCHAR(50)
+);
+
+CREATE TABLE Courses (
+    course_id INT PRIMARY KEY,
+    code VARCHAR(10),
+    title VARCHAR(200),
+    credits INT,
+    department_id INT NOT NULL,
+    instructor_id INT,
+    FOREIGN KEY (department_id) REFERENCES Departments(dept_id),
+    FOREIGN KEY (instructor_id) REFERENCES Instructors(instructor_id)
+);
+
+CREATE TABLE Enrollments (
+    student_id INT,
+    course_id INT,
+    grade CHAR(2),
+    enrollment_date DATE,
+    PRIMARY KEY (student_id, course_id),
+    FOREIGN KEY (student_id) REFERENCES Students(student_id),
+    FOREIGN KEY (course_id) REFERENCES Courses(course_id)
+);
+```
+
+### 4.2.6 Enhanced ER Diagrams: Generalization and Specialization
+
+**Enhanced Entity-Relationship (EER)** models extend basic ER diagrams with additional concepts:
+- **Generalization/Specialization** (IS-A relationships)
+- **Inheritance** of attributes
+- **Constraints:** disjoint vs. overlapping, total vs. partial
+
+::: {.panel-tabset}
+
+## Generalization vs. Specialization
+
+**Generalization** (Bottom-Up Approach):
+- Start with specific entity types
+- Identify common attributes
+- Create a superclass (generalization)
+
+**Example:** `SalariedEmployee` and `HourlyEmployee` → generalize to `Employee`
+
+**Specialization** (Top-Down Approach):
+- Start with general entity type
+- Identify distinct subgroups
+- Create subclasses (specialization)
+
+**Example:** `Person` → specialize to `Student`, `Faculty`, `Staff`
+
+**Visual Representation (Chen-style):**
+
+```
+                 ┌──────────┐
+                 │  PERSON  │  ◄─── Superclass
+                 ├──────────┤
+                 │ id       │
+                 │ name     │
+                 │ dob      │
+                 └────┬─────┘
+                      │
+                    IS-A  ◄─── Specialization relationship
+                      │
+        ┌─────────────┼─────────────┐
+        │             │             │
+   ┌────┴───┐    ┌───┴────┐   ┌───┴────┐
+   │STUDENT │    │FACULTY │   │ STAFF  │  ◄─── Subclasses
+   ├────────┤    ├────────┤   ├────────┤
+   │ gpa    │    │ rank   │   │ dept   │  ◄─── Specific attributes
+   │ major  │    │ tenure │   │ salary │
+   └────────┘    └────────┘   └────────┘
+```
+
+**Triangle Symbol:**
+
+```
+                 PERSON
+                    │
+                    △  ◄─── Triangle indicates IS-A hierarchy
+                    │
+         ┌──────────┼──────────┐
+         │          │          │
+      STUDENT    FACULTY    STAFF
+```
+
+## Disjoint vs. Overlapping
+
+**Disjoint Constraint**: An entity can belong to **at most one** subclass.
+
+**Notation:**
+- `d` in the triangle (Chen notation)
+- Or explicit label "disjoint"
+
+**Example:**
+
+```{mermaid}
+graph TD
+    VEHICLE[VEHICLE]
+    ISA["△ d<br/>(Disjoint)"]
+    CAR[CAR]
+    TRUCK[TRUCK]
+    MOTORCYCLE[MOTORCYCLE]
+    
+    VEHICLE --> ISA
+    ISA --> CAR
+    ISA --> TRUCK
+    ISA --> MOTORCYCLE
+    
+    style ISA fill:#ffe1e1
+```
+
+**Constraint:** A vehicle is **EITHER** car **OR** truck **OR** motorcycle. A vehicle cannot be both a CAR and a TRUCK simultaneously.
+
+**Overlapping Constraint**: An entity can belong to **multiple** subclasses.
+
+**Notation:**
+- `o` in the triangle (Chen notation)
+- Or explicit label "overlapping"
+
+**Example:**
+
+```{mermaid}
+graph TD
+    PERSON[PERSON]
+    ISA["△ o<br/>(Overlapping)"]
+    STUDENT[STUDENT]
+    EMPLOYEE[EMPLOYEE]
+    RETIREE[RETIREE]
+    
+    PERSON --> ISA
+    ISA --> STUDENT
+    ISA --> EMPLOYEE
+    ISA --> RETIREE
+    
+    style ISA fill:#e8f5e9
+```
+
+**Constraint:** A person can be **BOTH** student **AND** employee. A graduate student who works as a TA is both STUDENT and EMPLOYEE.
+
+## Total vs. Partial Specialization
+
+**Total Specialization**: Every superclass entity **must** belong to at least one subclass.
+
+**Notation:**
+- Double line from superclass to triangle (Chen notation)
+- Or explicit label "total"
+
+**Example:**
+
+```{mermaid}
+graph TD
+    ACCOUNT[ACCOUNT]
+    ISA["△<br/>(Total)"]  
+    CHECKING[CHECKING]
+    SAVINGS[SAVINGS]
+    LOAN[LOAN]
+    
+    ACCOUNT ==>|"Double line<br/>(total)"| ISA
+    ISA --> CHECKING
+    ISA --> SAVINGS
+    ISA --> LOAN
+    
+    style ACCOUNT fill:#e1f5ff,stroke:#333,stroke-width:3px
+    style ISA fill:#fff4e6
+```
+
+**Constraint:** Every ACCOUNT **must** be exactly one of: Checking, Savings, or Loan.
+
+**Partial Specialization**: Some superclass entities may **not** belong to any subclass.
+
+**Notation:**
+- Single line from superclass to triangle (Chen notation)
+- Or explicit label "partial"
+
+**Example:**
+
+```{mermaid}
+graph TD
+    EMPLOYEE[EMPLOYEE]
+    ISA["△<br/>(Partial)"]  
+    ENGINEER[ENGINEER]
+    MANAGER[MANAGER]
+    SALESPERSON[SALESPERSON]
+    
+    EMPLOYEE -->|"Single line<br/>(partial)"| ISA
+    ISA --> ENGINEER
+    ISA --> MANAGER
+    ISA --> SALESPERSON
+    
+    style EMPLOYEE fill:#e1f5ff
+    style ISA fill:#fff4e6
+```
+
+**Constraint:** Some employees might **not** be engineers, managers, or salespeople (e.g., janitors, security).
+
+## Notation Comparison
+
+**Complete Combinations:**
+
+| Notation | Meaning |
+|----------|---------|
+| `△ d` + single line | Partial Disjoint (entity can be in 0 or 1 subclass) |
+| `△ d` + double line | Total Disjoint (entity must be in exactly 1 subclass) |
+| `△ o` + single line | Partial Overlapping (entity can be in 0, 1, or more subclasses) |
+| `△ o` + double line | Total Overlapping (entity must be in at least 1 subclass, can be in multiple) |
+
+**Visual Examples:**
+
+**1. Total Disjoint (tightest constraint):**
+
+```{mermaid}
+graph TD
+    PERSON[PERSON]
+    ISA["△ d<br/>(Total + Disjoint)"]
+    MALE[MALE]
+    FEMALE[FEMALE]
+    OTHER[OTHER]
+    
+    PERSON ==>|"Double line"| ISA
+    ISA --> MALE
+    ISA --> FEMALE
+    ISA --> OTHER
+    
+    style PERSON fill:#e1f5ff,stroke:#333,stroke-width:3px
+    style ISA fill:#ffe1e1
+```
+
+**Constraint:** Every person **must** be exactly one gender category.
+
+**2. Partial Overlapping (loosest constraint):**
+
+```{mermaid}
+graph TD
+    PERSON[PERSON]
+    ISA["△ o<br/>(Partial + Overlapping)"]
+    STUDENT[STUDENT]
+    EMPLOYEE[EMPLOYEE]
+    VOLUNTEER[VOLUNTEER]
+    
+    PERSON -->|"Single line"| ISA
+    ISA --> STUDENT
+    ISA --> EMPLOYEE
+    ISA --> VOLUNTEER
+    
+    style PERSON fill:#e1f5ff
+    style ISA fill:#e8f5e9
+```
+
+**Constraint:** A person may be:
+- None (just a regular person)
+- Student only
+- Employee only
+- Student AND Employee (grad student TA)
+- All three (student working volunteer)
+
+## UML Representation
+
+**UML uses inheritance notation:**
+
+```{mermaid}
+classDiagram
+    Person <|-- Student
+    Person <|-- Faculty
+    Person <|-- Staff
+    
+    class Person {
+        <<Superclass>>
+        +int id
+        +string name
+    }
+    class Student {
+        +decimal gpa
+        +string major
+    }
+    class Faculty {
+        +string rank
+        +bool tenure
+    }
+    class Staff {
+        +string dept
+        +decimal salary
+    }
+```
+
+**Constraints in UML:**
+
+```{mermaid}
+graph TD
+    PERSON["Person<br/>{disjoint, complete}"]
+    STUDENT[Student]
+    FACULTY[Faculty]
+    STAFF[Staff]
+    
+    PERSON -.->|Inheritance| STUDENT
+    PERSON -.->|Inheritance| FACULTY
+    PERSON -.->|Inheritance| STAFF
+    
+    style PERSON fill:#e1f5ff
+```
+
+**Stereotype Meanings:**
+- `{disjoint, complete}` = Total Disjoint
+- `{overlapping, incomplete}` = Partial Overlapping
+
+## Mapping to Relational Schema
+
+**Three approaches:**
+
+**1. Single Table (Horizontal mapping)**
+
+All attributes in one table with type discriminator.
+
+```sql
+CREATE TABLE Person (
+    id INT PRIMARY KEY,
+    name VARCHAR(100),
+    person_type VARCHAR(20), -- 'Student', 'Faculty', 'Staff'
+    gpa DECIMAL(3,2),        -- NULL for non-students
+    rank VARCHAR(20),        -- NULL for non-faculty
+    dept VARCHAR(50)         -- NULL for non-staff
+);
+```
+
+**Pros:** Simple queries, no joins  
+**Cons:** Many NULL values, no enforcement of constraints
+
+**2. Table per Subclass**
+
+Separate table for each subclass, including inherited attributes.
+
+```sql
+CREATE TABLE Students (
+    id INT PRIMARY KEY,
+    name VARCHAR(100),
+    dob DATE,
+    gpa DECIMAL(3,2),
+    major VARCHAR(50)
+);
+
+CREATE TABLE Faculty (
+    id INT PRIMARY KEY,
+    name VARCHAR(100),
+    dob DATE,
+    rank VARCHAR(20),
+    tenure_status BOOLEAN
+);
+
+CREATE TABLE Staff (
+    id INT PRIMARY KEY,
+    name VARCHAR(100),
+    dob DATE,
+    dept VARCHAR(50),
+    salary DECIMAL(10,2)
+);
+```
+
+**Pros:** No NULL values, clear separation  
+**Cons:** Redundant common attributes, complex queries across types
+
+**3. Table per Hierarchy (Class Table Inheritance)**
+
+Superclass table + subclass tables with only specific attributes.
+
+```sql
+CREATE TABLE Person (
+    id INT PRIMARY KEY,
+    name VARCHAR(100),
+    dob DATE,
+    person_type VARCHAR(20)
+);
+
+CREATE TABLE Students (
+    id INT PRIMARY KEY,
+    gpa DECIMAL(3,2),
+    major VARCHAR(50),
+    FOREIGN KEY (id) REFERENCES Person(id)
+);
+
+CREATE TABLE Faculty (
+    id INT PRIMARY KEY,
+    rank VARCHAR(20),
+    tenure_status BOOLEAN,
+    FOREIGN KEY (id) REFERENCES Person(id)
+);
+
+CREATE TABLE Staff (
+    id INT PRIMARY KEY,
+    dept VARCHAR(50),
+    salary DECIMAL(10,2),
+    FOREIGN KEY (id) REFERENCES Person(id)
+);
+```
+
+**Pros:** No redundancy, no excessive NULLs  
+**Cons:** Requires joins, more complex queries
+
+:::
+
+### Example ER diagram (Mermaid)
+
+```{mermaid}
+erDiagram
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ ORDER_ITEM : contains
+    PRODUCT ||--o{ ORDER_ITEM : includes
+    CUSTOMER {
+      int id PK
+      string name
+      string email
+    }
+    PRODUCT {
+      int id PK
+      string name
+      numeric price
+    }
+    ORDER {
+      int id PK
+      date order_date
+      numeric total
+    }
+    ORDER_ITEM {
+      int order_id PK
+      int product_id PK
+      int quantity
+      numeric unit_price
+    }
+```
+
+---
+
+## 4.3 Mapping ER diagrams to relational schemas
+
+Rules:
+
+- For each entity, create a table with its attributes; primary key maps to `PRIMARY KEY`.
+- For 1:N relationships, place the primary key of the "one" side as a foreign key in the "many" side.
+- For M:N relationships, create an associative table (junction table) with foreign keys referencing both sides and include attributes specific to the relationship (e.g., quantity).
+- For weak entities, include the owner's key as part of the weak entity's primary key and add a foreign key constraint.
+
+**Example mapping (from diagram above):**
+
+- `customers(id PK, name, email)`
+- `products(id PK, name, price)`
+- `orders(id PK, customer_id FK -> customers.id, order_date, total)`
+- `order_items(order_id FK, product_id FK, quantity, unit_price, PRIMARY KEY(order_id, product_id))`
+
+---
+
+## 4.4 Cardinality and participation: modeling nuances
+
+- Cardinality expresses "how many" (one/ many) while participation expresses whether existence is mandatory or optional.
+- Example: `Customer` optional participation in `LoyaltyProgram` (not all customers join).
+
+::: {.callout-note}
+**Modeling tip:** Prefer explicit roles and relationship names to make diagrams readable (e.g., `CUSTOMER places ORDER`).
+:::
+
+---
+
+## 4.5 Normalization checklist and ER->Relational validation
+
+After mapping, validate:
+
+- Are there redundant attributes repeating across rows? (If so, consider decomposition.)
+- Will updates to a single concept require multiple tuple changes? (look for update anomalies)
+- Does each non-key attribute depend only on the primary key (3NF)?
+
+Use normalization to fix detected anomalies and re-check real-world example tuples to ensure the design remains usable.
+
+---
+
+## 4.6 Worked example: library system
+
+Requirements (short): Track books, authors, borrowers; a book can have multiple authors; borrowers borrow copies with due dates; support multiple copies (inventory).
+
+ER sketch (textual):
+
+- Entities: `Book (ISBN)`, `Author (AuthorID)`, `BookCopy (CopyID)`, `Borrower (BorrowerID)`, `Loan (LoanID)`
+- Relationships:
+  - `Book` — M:N — `Author` (requires `BookAuthor` table)
+  - `Book` — 1:N — `BookCopy`
+  - `Borrower` — 1:N — `Loan` (a loan references a `BookCopy`)
+
+Relational mapping (example):
+
+```sql
+CREATE TABLE books (isbn TEXT PRIMARY KEY, title TEXT, publisher TEXT);
+CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE book_authors (isbn TEXT, author_id INTEGER, PRIMARY KEY (isbn, author_id), FOREIGN KEY(isbn) REFERENCES books(isbn), FOREIGN KEY(author_id) REFERENCES authors(id));
+CREATE TABLE copies (copy_id INTEGER PRIMARY KEY, isbn TEXT, status TEXT, FOREIGN KEY(isbn) REFERENCES books(isbn));
+CREATE TABLE borrowers (id INTEGER PRIMARY KEY, name TEXT);
+CREATE TABLE loans (loan_id INTEGER PRIMARY KEY, copy_id INTEGER, borrower_id INTEGER, loan_date TEXT, due_date TEXT, return_date TEXT, FOREIGN KEY(copy_id) REFERENCES copies(copy_id), FOREIGN KEY(borrower_id) REFERENCES borrowers(id));
+```
+
+---
+
+## 4.7 Exercises
+
+1. (Modeling) Draw an ER diagram for a simple conference management system: `Papers`, `Authors`, `Reviews`, `Reviewers`, `Sessions`. Identify M:N relationships and weak entities if any.
+2. (Mapping) Given a small ER diagram with `Student`, `Course`, and `Enrollment (with grade)`, write the relational schema and SQL DDL.
+3. (Normalization) Given a denormalized `sales` table with repeated product and customer info, propose a normalized schema and justify it.
+
+::: {.callout-tip collapse="true"}
+### Solutions (sketches)
+
+**1.** Entities: `Paper(PaperID)`, `Author(AuthorID)`, M:N `PaperAuthor`; `Reviewer(ReviewerID)`, `Review(ReviewID)` (weak relative to Paper? depends); `Session(SessionID)` 1:N `Paper`.
+
+**2.** `students(id PK, name)`, `courses(id PK, title)`, `enrollments(student_id FK, course_id FK, grade, PK(student_id, course_id))`.
+
+**3.** Extract tables: `customers`, `products`, `orders`, `order_items` such that repeated customer info in `orders` is replaced with `customers(customer_id, ...)` and `orders(customer_id FK)`.
+:::
+
+---
+
+## 4.8 Lab: Build and query the library example (hands-on)
+
+**Notebook:** `notebooks/library_lab.qmd` demonstrates the same exercises interactively using Python and `pandas`. Open it with Quarto:
+
+```bash
+quarto preview notebooks/library_lab.qmd
+```
+
+**Pre-seeded DB:** `examples/library.db` is included and ready to open in DB Browser for SQLite or used by the notebook.
+
+Files: `examples/library_example.sql` (schema + seed + sample queries) and `examples/library_solution.sql` (solutions).
+
+Steps (local, using SQLite):
+
+1. From the project root, create an empty DB and load the example SQL:
+
+```bash
+sqlite3 library.db < examples/library_example.sql
+```
+
+2. Open the DB and run queries interactively:
+
+```bash
+sqlite3 library.db
+sqlite> .tables
+sqlite> SELECT * FROM books;
+```
+
+3. Try the exercises:
+
+- List all books along with their authors.
+- Find active loans (return_date IS NULL).
+- Count copies per book and list titles with counts.
+
+4. Check `examples/library_solution.sql` for correct queries and compare results.
+
+**Optional:** Use a GUI client (DB Browser for SQLite) or run queries from Python (sqlite3 module) for richer interaction.
+
+---
+
+## Further reading
+
+- Elmasri & Navathe — Data Modeling and ER design chapters
+- Use tools (draw.io, dbdiagram.io) for quick ER diagrams
+
+*** End of Chapter 4
+

@@ -1,0 +1,1501 @@
+# Database Design & Development {#sec-database-design}
+
+::: {.callout-note}
+## Chapter Overview
+
+This chapter introduces the **systematic process** of designing and developing databases. You'll learn:
+
+The Database Development Life Cycle (DDLC)  
+Data independence and abstraction levels  
+Three-tier and three-schema architectures  
+Conceptual, Logical, and Physical design phases  
+How to read and interpret different design artifacts
+
+By the end, you'll understand how a real-world problem transforms into a working database system.
+:::
+
+---
+
+## Why Database Design Matters
+
+Imagine building a house without blueprints—you might end up with:
+
+Doors that don't fit their frames  
+Electrical wiring installed after walls are finished  
+A kitchen with no water supply
+
+**Database design is your blueprint.** Poor design leads to:
+
+::: {.grid}
+::: {.g-col-6}
+**❌ Without Proper Design:**
+
+Data redundancy and inconsistency  
+Update anomalies  
+Poor query performance  
+Difficult maintenance  
+Security vulnerabilities  
+Scalability issues
+:::
+
+::: {.g-col-6}
+**✅ With Proper Design:**
+
+Data integrity guaranteed  
+Efficient storage  
+Fast queries  
+Easy to maintain and extend  
+Built-in security  
+Scales with growth
+:::
+:::
+
+---
+
+## Database Development Life Cycle (DDLC)
+
+The DDLC is a structured approach to building database systems, similar to the Software Development Life Cycle (SDLC).
+
+```{mermaid}
+%%| label: fig-ddlc
+%%| fig-cap: "Database Development Life Cycle"
+
+graph TD
+    A["Requirements Analysis"] --> B["Conceptual Design"]
+    B --> C["Logical Design"]
+    C --> D["Physical Design"]
+    D --> E["Implementation"]
+    E --> F["Testing & Validation"]
+    F --> G["Deployment"]
+    G --> H["Maintenance & Evolution"]
+    H -.Feedback.-> A
+    
+    style A fill:#e1f5ff
+    style B fill:#fff4e1
+    style C fill:#ffe1f5
+    style D fill:#e1ffe1
+    style E fill:#f5e1ff
+    style F fill:#ffe1e1
+    style G fill:#e1ffe1
+    style H fill:#f5f5e1
+```
+
+### DDLC Phases Explained
+
+::: {.panel-tabset}
+
+### 1. Requirements Analysis
+
+**Goal:** Understand what the database needs to do.
+
+**Activities:**
+
+Interview stakeholders (students, faculty, administrators)  
+Identify entities and relationships  
+Document business rules  
+Define data requirements  
+Specify functional requirements
+
+**Example - University System:**
+```plaintext
+📋 Requirements Document:
+
+ENTITIES:
+- Students (ID, name, email, enrollment date, GPA)
+- Courses (code, title, credits, department)
+- Instructors (ID, name, email, department, hire date)
+- Enrollments (which student takes which course)
+
+BUSINESS RULES:
+1. A student can enroll in multiple courses
+2. A course can have multiple students
+3. Each course is taught by one instructor
+4. An instructor can teach multiple courses
+5. Students cannot enroll in the same course twice
+6. Maximum 30 students per course
+7. GPA must be between 0.0 and 4.0
+
+QUERIES NEEDED:
+- List all courses for a specific student
+- Find total enrollments per course
+- Calculate instructor teaching load
+- Generate student transcripts
+```
+
+### 2. Conceptual Design
+
+**Goal:** Create a high-level, technology-independent model.
+
+**Tool:** Entity-Relationship (ER) Diagrams
+
+**What you CAN read:**
+
+✅ What entities exist in the system  
+✅ What relationships connect them  
+✅ Cardinality (one-to-many, many-to-many)  
+✅ High-level attributes
+
+**What you CANNOT read:**
+
+❌ Data types or sizes  
+❌ Primary/foreign key implementation  
+❌ Indexes or performance details  
+❌ Specific DBMS features
+
+### 3. Logical Design
+
+**Goal:** Convert conceptual model to a database schema (tables, columns, keys).
+
+**Tool:** Relational schema diagrams
+
+**What you CAN read:**
+
+✅ Exact table structures  
+✅ Column names and data types  
+✅ Primary and foreign keys  
+✅ Constraints (NOT NULL, UNIQUE, CHECK)  
+✅ Normalization level
+
+**What you CANNOT read:**
+
+❌ Storage details (tablespaces, partitions)  
+❌ Indexes (unless explicitly shown)  
+❌ DBMS-specific features  
+❌ Performance tuning
+
+### 4. Physical Design
+
+**Goal:** Optimize for specific DBMS and hardware.
+
+**Tool:** DBMS-specific DDL scripts and diagrams
+
+**What you CAN read:**
+
+✅ Exact SQL DDL statements  
+✅ Indexes and their types  
+✅ Storage parameters  
+✅ Partitioning schemes  
+✅ Triggers and stored procedures  
+✅ Security settings
+
+**What you CANNOT read:**
+
+❌ High-level business logic (already translated to SQL)  
+❌ Conceptual relationships (now foreign keys)
+
+:::
+
+::: {.callout-important icon=false}
+## 🔑 Key Insight: Progressive Refinement
+
+Each phase adds more detail:
+
+```
+Requirements → Conceptual → Logical → Physical
+(Text)        (ER Diagram)  (Schema)   (SQL Code)
+ ↓               ↓            ↓          ↓
+Abstract      Technology    DBMS       Hardware
+              Independent   Specific   Specific
+```
+
+Think of it like building instructions:
+1. **Requirements:** "We need a 3-bedroom house"
+2. **Conceptual:** Architect's sketch
+3. **Logical:** Detailed blueprints
+4. **Physical:** Construction with specific materials
+:::
+
+---
+
+## Data Independence
+
+**Data Independence** means changing one level doesn't break other levels.
+
+::: {.panel-tabset}
+
+### Logical Independence
+
+**Definition:** Changes to logical schema don't affect applications.
+
+**Example:**
+```sql
+-- Original logical design
+CREATE TABLE Students (
+    student_id INT PRIMARY KEY,
+    full_name VARCHAR(100)
+);
+
+-- Later, split name into parts
+ALTER TABLE Students 
+ADD first_name VARCHAR(50),
+ADD last_name VARCHAR(50);
+
+-- Create a view to maintain compatibility
+CREATE VIEW Students_Original AS
+SELECT 
+    student_id,
+    CONCAT(first_name, ' ', last_name) AS full_name
+FROM Students;
+```
+
+**Result:** Old applications still work using the view!
+
+### Physical Independence
+
+**Definition:** Changes to storage don't affect logical schema or applications.
+
+**Example:**
+```sql
+-- Physical change: Add index for performance
+CREATE INDEX idx_student_email ON Students(email);
+
+-- Physical change: Partition large table
+ALTER TABLE Enrollments 
+PARTITION BY RANGE (enrollment_year) (
+    PARTITION p2020 VALUES LESS THAN (2021),
+    PARTITION p2021 VALUES LESS THAN (2022),
+    PARTITION p2022 VALUES LESS THAN (2023)
+);
+
+-- Physical change: Move to different tablespace
+ALTER TABLE Students MOVE TABLESPACE fast_ssd;
+```
+
+**Result:** Queries still work exactly the same!
+
+:::
+
+```{mermaid}
+%%| label: fig-data-independence
+%%| fig-cap: "Data Independence Layers"
+
+graph TB
+    subgraph "External Level"
+        V1[Student View]
+        V2[Faculty View]
+        V3[Admin View]
+    end
+    
+    subgraph "Logical Level"
+        L[Logical Schema:<br/>Tables, Columns,<br/>Relationships]
+    end
+    
+    subgraph "Physical Level"
+        P[Physical Storage:<br/>Files, Indexes,<br/>Partitions]
+    end
+    
+    V1 -.->|Logical<br/>Independence| L
+    V2 -.-> L
+    V3 -.-> L
+    L -.->|Physical<br/>Independence| P
+    
+    style L fill:#fff4e1
+    style P fill:#e1ffe1
+```
+
+---
+
+## Three-Schema Architecture (ANSI-SPARC)
+
+The standard framework for database design with three abstraction levels:
+
+### Architecture Diagram
+
+```{mermaid}
+%%| label: fig-three-schema
+%%| fig-cap: "Three-Schema Architecture"
+
+graph TB
+    subgraph External["External Level (Views)"]
+        E1[Undergraduate<br/>Portal View]
+        E2[Graduate<br/>Portal View]
+        E3[Faculty<br/>Dashboard View]
+        E4[Registrar<br/>Admin View]
+    end
+    
+    subgraph Conceptual["Conceptual/Logical Level (Global Schema)"]
+        C[Complete Database Schema:<br/>Students, Courses, Enrollments,<br/>Instructors, Departments]
+    end
+    
+    subgraph Internal["Internal/Physical Level"]
+        I1[Storage Files]
+        I2[B-Tree Indexes]
+        I3[Hash Indexes]
+        I4[Buffer Cache]
+    end
+    
+    E1 --> C
+    E2 --> C
+    E3 --> C
+    E4 --> C
+    C --> I1
+    C --> I2
+    C --> I3
+    C --> I4
+    
+    style External fill:#e1f5ff
+    style Conceptual fill:#fff4e1
+    style Internal fill:#e1ffe1
+```
+
+### Schema Levels in Detail
+
+::: {.panel-tabset}
+
+### External Schema (Views)
+
+**Purpose:** Customized views for different users.
+
+**Example - Student Portal View:**
+```sql
+CREATE VIEW StudentPortal AS
+SELECT 
+    s.student_id,
+    s.first_name || ' ' || s.last_name AS full_name,
+    s.email,
+    s.gpa,
+    c.course_code,
+    c.title AS course_title,
+    c.credits,
+    e.grade,
+    i.first_name || ' ' || i.last_name AS instructor_name
+FROM Students s
+LEFT JOIN Enrollments e ON s.student_id = e.student_id
+LEFT JOIN Courses c ON e.course_id = c.course_id
+LEFT JOIN Instructors i ON c.instructor_id = i.instructor_id
+WHERE s.student_id = CURRENT_USER_ID();  -- Security: only see own data
+```
+
+**What students see:**
+
+✅ Their own courses and grades  
+✅ Instructor names  
+❌ Other students' data  
+❌ Instructor salaries  
+❌ Internal system fields
+
+### Conceptual Schema
+
+**Purpose:** Complete logical organization of entire database.
+
+**Example - Core Tables:**
+```sql
+-- This is what the database designer sees
+CREATE TABLE Students (
+    student_id INT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    date_of_birth DATE,
+    enrollment_date DATE DEFAULT CURRENT_DATE,
+    gpa DECIMAL(3,2) CHECK (gpa BETWEEN 0.0 AND 4.0),
+    status VARCHAR(20) CHECK (status IN ('Active', 'Suspended', 'Graduated'))
+);
+
+CREATE TABLE Courses (
+    course_id INT PRIMARY KEY,
+    course_code VARCHAR(10) UNIQUE NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    credits INT CHECK (credits BETWEEN 1 AND 6),
+    department_id INT,
+    instructor_id INT,
+    max_enrollment INT DEFAULT 30,
+    FOREIGN KEY (department_id) REFERENCES Departments(department_id),
+    FOREIGN KEY (instructor_id) REFERENCES Instructors(instructor_id)
+);
+
+CREATE TABLE Enrollments (
+    enrollment_id INT PRIMARY KEY,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    enrollment_date DATE DEFAULT CURRENT_DATE,
+    grade VARCHAR(2) CHECK (grade IN ('A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F')),
+    FOREIGN KEY (student_id) REFERENCES Students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES Courses(course_id) ON DELETE CASCADE,
+    UNIQUE (student_id, course_id)  -- Prevent duplicate enrollments
+);
+```
+
+### Internal Schema
+
+**Purpose:** Physical storage and access methods.
+
+**Example - Oracle Physical Design:**
+```sql
+-- Tablespace for fast student data access
+CREATE TABLESPACE students_data
+DATAFILE 'D:\oracle\data\students01.dbf' SIZE 500M
+AUTOEXTEND ON NEXT 100M MAXSIZE 2G;
+
+-- Store Students table with compression
+CREATE TABLE Students (
+    student_id INT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    date_of_birth DATE,
+    enrollment_date DATE DEFAULT CURRENT_DATE,
+    gpa DECIMAL(3,2),
+    status VARCHAR(20)
+)
+TABLESPACE students_data
+COMPRESS FOR OLTP  -- Physical optimization
+PCTFREE 10         -- Reserve 10% space for updates
+INITRANS 4;        -- Concurrent transaction support
+
+-- B-Tree index for lookups by ID
+CREATE UNIQUE INDEX idx_student_id 
+ON Students(student_id)
+TABLESPACE students_index
+PCTFREE 5;
+
+-- B-Tree index for email searches
+CREATE INDEX idx_student_email
+ON Students(email)
+TABLESPACE students_index;
+
+-- Bitmap index for status (low cardinality)
+CREATE BITMAP INDEX idx_student_status
+ON Students(status)
+TABLESPACE students_index;
+
+-- Partitioned Enrollments table by year
+CREATE TABLE Enrollments (
+    enrollment_id INT,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    enrollment_date DATE DEFAULT SYSDATE,
+    grade VARCHAR(2),
+    enrollment_year INT GENERATED ALWAYS AS (EXTRACT(YEAR FROM enrollment_date))
+)
+PARTITION BY RANGE (enrollment_year) (
+    PARTITION p2020 VALUES LESS THAN (2021) TABLESPACE enroll_2020,
+    PARTITION p2021 VALUES LESS THAN (2022) TABLESPACE enroll_2021,
+    PARTITION p2022 VALUES LESS THAN (2023) TABLESPACE enroll_2022,
+    PARTITION p2023 VALUES LESS THAN (2024) TABLESPACE enroll_2023,
+    PARTITION p_future VALUES LESS THAN (MAXVALUE) TABLESPACE enroll_current
+);
+
+-- Materialized view for reporting (physical optimization)
+CREATE MATERIALIZED VIEW mv_student_summary
+BUILD IMMEDIATE
+REFRESH FAST ON COMMIT
+AS
+SELECT 
+    s.student_id,
+    s.first_name || ' ' || s.last_name AS full_name,
+    COUNT(e.course_id) AS total_courses,
+    AVG(CASE e.grade 
+        WHEN 'A' THEN 4.0 
+        WHEN 'A-' THEN 3.7
+        WHEN 'B+' THEN 3.3 
+        WHEN 'B' THEN 3.0 
+        WHEN 'B-' THEN 2.7
+        WHEN 'C+' THEN 2.3 
+        WHEN 'C' THEN 2.0 
+        WHEN 'C-' THEN 1.7
+        WHEN 'D' THEN 1.0 
+        WHEN 'F' THEN 0.0 
+    END) AS calculated_gpa
+FROM Students s
+LEFT JOIN Enrollments e ON s.student_id = e.student_id
+GROUP BY s.student_id, s.first_name, s.last_name;
+```
+
+:::
+
+---
+
+## Data Abstraction Levels: A Complete Example
+
+Let's trace a university database through all abstraction levels:
+
+::: {.callout-tip icon=false}
+## 📚 Example: University Course Registration System
+
+### Level 1: Requirements (Natural Language)
+
+```plaintext
+System Requirements:
+- Track students, courses, instructors, and enrollments
+- Students can enroll in multiple courses
+- Courses are taught by instructors
+- Track grades for completed courses
+- Maximum 30 students per course
+- Students cannot enroll in the same course twice
+```
+
+### Level 2: Conceptual Design (ER Diagram)
+
+```{mermaid}
+%%| label: fig-university-er
+%%| fig-cap: "University System - Conceptual Design (ER Diagram)"
+
+erDiagram
+    STUDENT ||--o{ ENROLLMENT : "enrolls in"
+    COURSE ||--o{ ENROLLMENT : "has"
+    INSTRUCTOR ||--o{ COURSE : "teaches"
+    DEPARTMENT ||--o{ COURSE : "offers"
+    DEPARTMENT ||--o{ INSTRUCTOR : "employs"
+    
+    STUDENT {
+        int student_id PK
+        string name
+        string email
+        decimal gpa
+        date enrollment_date
+    }
+    
+    COURSE {
+        int course_id PK
+        string course_code
+        string title
+        int credits
+        int max_enrollment
+    }
+    
+    ENROLLMENT {
+        int enrollment_id PK
+        date enrollment_date
+        string grade
+    }
+    
+    INSTRUCTOR {
+        int instructor_id PK
+        string name
+        string email
+        date hire_date
+    }
+    
+    DEPARTMENT {
+        int dept_id PK
+        string dept_name
+        string location
+    }
+```
+
+**What you can read from this ER diagram:**
+
+✅ **Entities:** STUDENT, COURSE, INSTRUCTOR, DEPARTMENT, ENROLLMENT  
+✅ **Relationships:** Students enroll in courses, instructors teach courses  
+✅ **Cardinality:** One instructor teaches many courses (1:N)  
+✅ **Attributes:** Each entity's basic properties  
+✅ **Business rules:** The structure implies enrollment constraints
+
+**What you CANNOT read:**
+
+❌ Specific data types (INT? VARCHAR? How long?)  
+❌ How foreign keys are implemented  
+❌ Whether indexes exist  
+❌ Storage or performance details
+
+### Level 3: Logical Design (Relational Schema)
+
+```sql
+-- Normalized relational schema (3NF)
+
+Students(
+    student_id INT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    gpa DECIMAL(3,2) CHECK (gpa BETWEEN 0.0 AND 4.0),
+    enrollment_date DATE NOT NULL,
+    department_id INT,
+    FOREIGN KEY (department_id) REFERENCES Departments(dept_id)
+)
+
+Courses(
+    course_id INT PRIMARY KEY,
+    course_code VARCHAR(10) UNIQUE NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    credits INT CHECK (credits BETWEEN 1 AND 6),
+    max_enrollment INT DEFAULT 30,
+    department_id INT NOT NULL,
+    instructor_id INT,
+    FOREIGN KEY (department_id) REFERENCES Departments(dept_id),
+    FOREIGN KEY (instructor_id) REFERENCES Instructors(instructor_id)
+)
+
+Enrollments(
+    enrollment_id INT PRIMARY KEY,
+    student_id INT NOT NULL,
+    course_id INT NOT NULL,
+    enrollment_date DATE DEFAULT CURRENT_DATE,
+    grade VARCHAR(2) CHECK (grade IN ('A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'W', 'I')),
+    FOREIGN KEY (student_id) REFERENCES Students(student_id) ON DELETE CASCADE,
+    FOREIGN KEY (course_id) REFERENCES Courses(course_id) ON DELETE CASCADE,
+    UNIQUE (student_id, course_id)
+)
+
+Instructors(
+    instructor_id INT PRIMARY KEY,
+    first_name VARCHAR(50) NOT NULL,
+    last_name VARCHAR(50) NOT NULL,
+    email VARCHAR(100) UNIQUE NOT NULL,
+    hire_date DATE,
+    salary DECIMAL(10,2),
+    department_id INT,
+    FOREIGN KEY (department_id) REFERENCES Departments(dept_id)
+)
+
+Departments(
+    dept_id INT PRIMARY KEY,
+    dept_name VARCHAR(100) UNIQUE NOT NULL,
+    location VARCHAR(100),
+    budget DECIMAL(12,2)
+)
+```
+
+**Visual Representation:**
+
+```{mermaid}
+%%| label: fig-university-logical
+%%| fig-cap: "University System - Logical Design (Schema Diagram)"
+
+classDiagram
+    class Students {
+        +INT student_id PK
+        +VARCHAR(50) first_name
+        +VARCHAR(50) last_name
+        +VARCHAR(100) email UK
+        +DECIMAL(3,2) gpa
+        +DATE enrollment_date
+        +INT department_id FK
+    }
+    
+    class Courses {
+        +INT course_id PK
+        +VARCHAR(10) course_code UK
+        +VARCHAR(200) title
+        +INT credits
+        +INT max_enrollment
+        +INT department_id FK
+        +INT instructor_id FK
+    }
+    
+    class Enrollments {
+        +INT enrollment_id PK
+        +INT student_id FK
+        +INT course_id FK
+        +DATE enrollment_date
+        +VARCHAR(2) grade
+    }
+    
+    class Instructors {
+        +INT instructor_id PK
+        +VARCHAR(50) first_name
+        +VARCHAR(50) last_name
+        +VARCHAR(100) email UK
+        +DATE hire_date
+        +DECIMAL(10,2) salary
+        +INT department_id FK
+    }
+    
+    class Departments {
+        +INT dept_id PK
+        +VARCHAR(100) dept_name UK
+        +VARCHAR(100) location
+        +DECIMAL(12,2) budget
+    }
+    
+    Students "N" --> "1" Departments : belongs to
+    Students "1" --> "N" Enrollments : has
+    Courses "1" --> "N" Enrollments : has
+    Courses "N" --> "1" Departments : offered by
+    Courses "N" --> "1" Instructors : taught by
+    Instructors "N" --> "1" Departments : works in
+```
+
+**What you can read from logical schema:**
+
+✅ **Exact table structures:** Column names and order  
+✅ **Data types and constraints:** VARCHAR(100), CHECK constraints  
+✅ **Primary keys:** student_id, course_id, etc.  
+✅ **Foreign keys:** All relationships are explicit  
+✅ **Uniqueness constraints:** Email must be unique  
+✅ **Referential integrity:** ON DELETE CASCADE rules  
+✅ **Domain constraints:** GPA between 0.0 and 4.0
+
+**What you CANNOT read:**
+
+❌ Index definitions (unless explicitly documented)  
+❌ Storage locations or tablespaces  
+❌ Partitioning schemes  
+❌ Physical file organization  
+❌ Performance optimizations
+
+### Level 4: Physical Design (Oracle Implementation)
+
+```sql
+-- ============================================
+-- PHYSICAL DATABASE DESIGN FOR ORACLE 19c
+-- ============================================
+
+-- Create tablespaces for different data types
+CREATE TABLESPACE tbs_university_data
+DATAFILE 'D:\oracle\oradata\univ\university_data01.dbf' 
+SIZE 1G AUTOEXTEND ON NEXT 256M MAXSIZE 10G
+EXTENT MANAGEMENT LOCAL UNIFORM SIZE 1M
+SEGMENT SPACE MANAGEMENT AUTO;
+
+CREATE TABLESPACE tbs_university_index
+DATAFILE 'D:\oracle\oradata\univ\university_index01.dbf'
+SIZE 512M AUTOEXTEND ON NEXT 128M MAXSIZE 5G
+EXTENT MANAGEMENT LOCAL UNIFORM SIZE 512K;
+
+CREATE TABLESPACE tbs_enrollment_archive
+DATAFILE 'D:\oracle\oradata\univ\enrollment_archive01.dbf'
+SIZE 2G AUTOEXTEND ON NEXT 512M MAXSIZE 20G
+EXTENT MANAGEMENT LOCAL UNIFORM SIZE 2M
+COMPRESS FOR ARCHIVE HIGH;
+
+-- ============================================
+-- STUDENTS TABLE - Optimized for OLTP
+-- ============================================
+CREATE TABLE Students (
+    student_id NUMBER(10) PRIMARY KEY,
+    first_name VARCHAR2(50) NOT NULL,
+    last_name VARCHAR2(50) NOT NULL,
+    email VARCHAR2(100) NOT NULL,
+    gpa NUMBER(3,2) CHECK (gpa BETWEEN 0.0 AND 4.0),
+    enrollment_date DATE DEFAULT SYSDATE NOT NULL,
+    department_id NUMBER(10),
+    status VARCHAR2(20) DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT SYSTIMESTAMP,
+    updated_at TIMESTAMP DEFAULT SYSTIMESTAMP
+)
+TABLESPACE tbs_university_data
+PCTFREE 10           -- 10% free space for updates
+PCTUSED 40           -- Reuse block when usage drops below 40%
+INITRANS 4           -- Support 4 concurrent transactions
+STORAGE (
+    INITIAL 1M
+    NEXT 1M
+    MINEXTENTS 1
+    MAXEXTENTS UNLIMITED
+)
+COMPRESS FOR OLTP    -- Advanced row compression
+LOGGING              -- Enable redo logging
+MONITORING;          -- Gather optimizer statistics
+
+-- Primary key index (automatically created)
+-- Let's specify storage explicitly
+ALTER INDEX students_pk 
+REBUILD TABLESPACE tbs_university_index
+PCTFREE 5
+COMPUTE STATISTICS;
+
+-- Secondary indexes for common queries
+CREATE INDEX idx_student_email 
+ON Students(email) 
+TABLESPACE tbs_university_index
+PCTFREE 5
+COMPUTE STATISTICS;
+
+CREATE INDEX idx_student_name 
+ON Students(last_name, first_name)
+TABLESPACE tbs_university_index
+PCTFREE 5
+COMPUTE STATISTICS;
+
+-- Bitmap index for low-cardinality column
+CREATE BITMAP INDEX idx_student_status 
+ON Students(status)
+TABLESPACE tbs_university_index;
+
+-- Function-based index for case-insensitive email search
+CREATE INDEX idx_student_email_upper 
+ON Students(UPPER(email))
+TABLESPACE tbs_university_index;
+
+-- Add constraint
+ALTER TABLE Students 
+ADD CONSTRAINT uk_student_email UNIQUE (email)
+USING INDEX TABLESPACE tbs_university_index;
+
+-- ============================================
+-- ENROLLMENTS TABLE - Partitioned by Year
+-- ============================================
+CREATE TABLE Enrollments (
+    enrollment_id NUMBER(10),
+    student_id NUMBER(10) NOT NULL,
+    course_id NUMBER(10) NOT NULL,
+    enrollment_date DATE DEFAULT SYSDATE,
+    grade VARCHAR2(2),
+    enrollment_year NUMBER(4) GENERATED ALWAYS AS (EXTRACT(YEAR FROM enrollment_date)) VIRTUAL,
+    created_at TIMESTAMP DEFAULT SYSTIMESTAMP,
+    CONSTRAINT pk_enrollment PRIMARY KEY (enrollment_id, enrollment_year),
+    CONSTRAINT fk_enroll_student FOREIGN KEY (student_id) 
+        REFERENCES Students(student_id) ON DELETE CASCADE,
+    CONSTRAINT fk_enroll_course FOREIGN KEY (course_id) 
+        REFERENCES Courses(course_id) ON DELETE CASCADE,
+    CONSTRAINT uk_student_course UNIQUE (student_id, course_id),
+    CONSTRAINT chk_grade CHECK (grade IN ('A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D', 'F', 'W', 'I'))
+)
+PARTITION BY RANGE (enrollment_year) (
+    PARTITION p_2020 VALUES LESS THAN (2021) 
+        TABLESPACE tbs_enrollment_archive COMPRESS FOR ARCHIVE HIGH,
+    PARTITION p_2021 VALUES LESS THAN (2022) 
+        TABLESPACE tbs_enrollment_archive COMPRESS FOR ARCHIVE HIGH,
+    PARTITION p_2022 VALUES LESS THAN (2023) 
+        TABLESPACE tbs_enrollment_archive COMPRESS FOR QUERY HIGH,
+    PARTITION p_2023 VALUES LESS THAN (2024) 
+        TABLESPACE tbs_university_data COMPRESS FOR OLTP,
+    PARTITION p_2024 VALUES LESS THAN (2025) 
+        TABLESPACE tbs_university_data COMPRESS FOR OLTP,
+    PARTITION p_2025 VALUES LESS THAN (2026) 
+        TABLESPACE tbs_university_data NOCOMPRESS,
+    PARTITION p_future VALUES LESS THAN (MAXVALUE) 
+        TABLESPACE tbs_university_data NOCOMPRESS
+);
+
+-- Local partitioned indexes (one index segment per partition)
+CREATE INDEX idx_enroll_student 
+ON Enrollments(student_id) LOCAL
+TABLESPACE tbs_university_index;
+
+CREATE INDEX idx_enroll_course 
+ON Enrollments(course_id) LOCAL
+TABLESPACE tbs_university_index;
+
+CREATE INDEX idx_enroll_date 
+ON Enrollments(enrollment_date) LOCAL
+TABLESPACE tbs_university_index;
+
+-- ============================================
+-- COURSES TABLE
+-- ============================================
+CREATE TABLE Courses (
+    course_id NUMBER(10) PRIMARY KEY,
+    course_code VARCHAR2(10) NOT NULL,
+    title VARCHAR2(200) NOT NULL,
+    credits NUMBER(1) CHECK (credits BETWEEN 1 AND 6),
+    max_enrollment NUMBER(3) DEFAULT 30,
+    department_id NUMBER(10) NOT NULL,
+    instructor_id NUMBER(10),
+    description CLOB,           -- Large text stored separately
+    syllabus_url VARCHAR2(500),
+    is_active CHAR(1) DEFAULT 'Y' CHECK (is_active IN ('Y', 'N')),
+    created_at TIMESTAMP DEFAULT SYSTIMESTAMP,
+    CONSTRAINT fk_course_dept FOREIGN KEY (department_id) 
+        REFERENCES Departments(dept_id),
+    CONSTRAINT fk_course_instructor FOREIGN KEY (instructor_id) 
+        REFERENCES Instructors(instructor_id)
+)
+TABLESPACE tbs_university_data
+PCTFREE 15
+LOB (description) STORE AS SECUREFILE (
+    TABLESPACE tbs_university_data
+    ENABLE STORAGE IN ROW
+    CHUNK 8192
+    CACHE
+    COMPRESS HIGH
+);
+
+-- Indexes for courses
+CREATE UNIQUE INDEX uk_course_code 
+ON Courses(course_code)
+TABLESPACE tbs_university_index;
+
+CREATE INDEX idx_course_dept 
+ON Courses(department_id)
+TABLESPACE tbs_university_index;
+
+CREATE INDEX idx_course_instructor 
+ON Courses(instructor_id)
+TABLESPACE tbs_university_index;
+
+-- Full-text search on course title and description
+CREATE INDEX idx_course_text 
+ON Courses(title) 
+INDEXTYPE IS CTXSYS.CONTEXT
+PARAMETERS ('SYNC (ON COMMIT)');
+
+-- ============================================
+-- MATERIALIZED VIEWS FOR REPORTING
+-- ============================================
+
+-- Student enrollment summary (refreshed on commit)
+CREATE MATERIALIZED VIEW mv_student_summary
+BUILD IMMEDIATE
+REFRESH FAST ON COMMIT
+ENABLE QUERY REWRITE
+AS
+SELECT 
+    s.student_id,
+    s.first_name || ' ' || s.last_name AS full_name,
+    s.email,
+    s.department_id,
+    COUNT(DISTINCT e.course_id) AS total_courses_taken,
+    SUM(c.credits) AS total_credits,
+    AVG(CASE e.grade 
+        WHEN 'A' THEN 4.0 WHEN 'A-' THEN 3.7
+        WHEN 'B+' THEN 3.3 WHEN 'B' THEN 3.0 WHEN 'B-' THEN 2.7
+        WHEN 'C+' THEN 2.3 WHEN 'C' THEN 2.0 WHEN 'C-' THEN 1.7
+        WHEN 'D' THEN 1.0 WHEN 'F' THEN 0.0 
+    END) AS calculated_gpa,
+    MAX(e.enrollment_date) AS last_enrollment_date
+FROM Students s
+LEFT JOIN Enrollments e ON s.student_id = e.student_id
+LEFT JOIN Courses c ON e.course_id = c.course_id
+WHERE e.grade IS NOT NULL
+GROUP BY s.student_id, s.first_name, s.last_name, s.email, s.department_id;
+
+-- Create index on materialized view
+CREATE INDEX idx_mv_student_dept 
+ON mv_student_summary(department_id);
+
+-- ============================================
+-- TRIGGERS FOR BUSINESS LOGIC
+-- ============================================
+
+-- Update timestamp automatically
+CREATE OR REPLACE TRIGGER trg_student_update
+BEFORE UPDATE ON Students
+FOR EACH ROW
+BEGIN
+    :NEW.updated_at := SYSTIMESTAMP;
+END;
+/
+
+-- Enforce enrollment capacity
+CREATE OR REPLACE TRIGGER trg_check_enrollment_capacity
+BEFORE INSERT ON Enrollments
+FOR EACH ROW
+DECLARE
+    v_current_enrollment NUMBER;
+    v_max_enrollment NUMBER;
+    v_course_title VARCHAR2(200);
+BEGIN
+    SELECT COUNT(*), c.max_enrollment, c.title
+    INTO v_current_enrollment, v_max_enrollment, v_course_title
+    FROM Enrollments e
+    JOIN Courses c ON e.course_id = c.course_id
+    WHERE e.course_id = :NEW.course_id
+    GROUP BY c.max_enrollment, c.title;
+    
+    IF v_current_enrollment >= v_max_enrollment THEN
+        RAISE_APPLICATION_ERROR(-20001, 
+            'Course "' || v_course_title || '" is full. ' ||
+            'Maximum enrollment: ' || v_max_enrollment);
+    END IF;
+EXCEPTION
+    WHEN NO_DATA_FOUND THEN
+        NULL;  -- First enrollment, proceed
+END;
+/
+
+-- ============================================
+-- STATISTICS GATHERING
+-- ============================================
+
+-- Gather statistics for optimizer
+BEGIN
+    DBMS_STATS.GATHER_TABLE_STATS(
+        ownname => USER,
+        tabname => 'STUDENTS',
+        estimate_percent => DBMS_STATS.AUTO_SAMPLE_SIZE,
+        method_opt => 'FOR ALL COLUMNS SIZE AUTO',
+        cascade => TRUE
+    );
+    
+    DBMS_STATS.GATHER_TABLE_STATS(USER, 'ENROLLMENTS', CASCADE => TRUE);
+    DBMS_STATS.GATHER_TABLE_STATS(USER, 'COURSES', CASCADE => TRUE);
+END;
+/
+```
+
+**What you can read from physical design:**
+
+✅ **Exact storage details:** Tablespaces, datafiles, sizes  
+✅ **All indexes:** B-tree, bitmap, function-based, full-text  
+✅ **Partitioning scheme:** Range partitioning by year  
+✅ **Compression settings:** OLTP vs archive compression  
+✅ **Performance tuning:** PCTFREE, PCTUSED, INITRANS  
+✅ **Triggers and procedures:** Automated business logic  
+✅ **Materialized views:** Pre-computed aggregations  
+✅ **Statistics:** Optimizer information gathering
+
+**What you CANNOT easily read:**
+
+❌ **High-level business logic:** Now translated to SQL  
+❌ **Conceptual relationships:** Expressed as foreign keys  
+❌ **ER semantics:** Lost in translation to implementation
+
+:::
+
+---
+
+## Comparing Design Artifacts Side-by-Side
+
+::: {.panel-tabset}
+
+### ER Diagram vs Schema
+
+**ER Diagram (Conceptual):**
+```{mermaid}
+erDiagram
+    STUDENT ||--o{ ENROLLMENT : places
+    COURSE ||--o{ ENROLLMENT : has
+    
+    STUDENT {
+        int id
+        string name
+        string email
+    }
+    COURSE {
+        int id
+        string title
+    }
+    ENROLLMENT {
+        date enrolled
+        string grade
+    }
+```
+
+**Relational Schema (Logical):**
+```sql
+Students(student_id PK, name, email UNIQUE)
+Courses(course_id PK, title, credits)
+Enrollments(
+    enrollment_id PK,
+    student_id FK → Students,
+    course_id FK → Courses,
+    enrollment_date,
+    grade CHECK IN ('A','B','C','D','F')
+)
+```
+
+**Key Differences:**
+
+ER: Shows many-to-many relationship directly  
+Schema: Introduces `Enrollments` junction table with its own PK  
+ER: Generic "string" type  
+Schema: VARCHAR with specific lengths, UNIQUE constraints  
+ER: Visual relationship lines  
+Schema: Explicit FOREIGN KEY declarations
+
+### Schema vs Physical
+
+**Logical Schema:**
+```sql
+CREATE TABLE Students (
+    student_id INT PRIMARY KEY,
+    email VARCHAR(100) UNIQUE,
+    gpa DECIMAL(3,2)
+);
+```
+
+**Physical Implementation (Oracle):**
+```sql
+CREATE TABLE Students (
+    student_id NUMBER(10) PRIMARY KEY
+        USING INDEX TABLESPACE idx_space
+        PCTFREE 5,
+    email VARCHAR2(100) NOT NULL,
+    gpa NUMBER(3,2),
+    status VARCHAR2(20) DEFAULT 'Active',
+    created_at TIMESTAMP DEFAULT SYSTIMESTAMP
+)
+TABLESPACE data_space
+PCTFREE 10
+INITRANS 4
+STORAGE (INITIAL 10M NEXT 10M)
+COMPRESS FOR OLTP;
+
+CREATE INDEX idx_student_email 
+ON Students(email) 
+TABLESPACE idx_space;
+
+CREATE BITMAP INDEX idx_student_status
+ON Students(status);
+```
+
+**Physical Additions:**
+
+Storage parameters (TABLESPACE, PCTFREE)  
+Multiple index types (B-tree, bitmap)  
+Compression strategy  
+Concurrency settings (INITRANS)  
+Audit columns (created_at)  
+Default values tied to DBMS (SYSTIMESTAMP)
+
+### All Three Together
+
+| Aspect | Conceptual (ER) | Logical (Schema) | Physical (Oracle) |
+|--------|----------------|-----------------|-------------------|
+| **Purpose** | Communicate with stakeholders | Define data structure | Optimize performance |
+| **Audience** | Business users, analysts | DB designers, developers | DBAs, performance engineers |
+| **Focus** | What entities & relationships exist | How data is organized | Where/how data is stored |
+| **Tools** | Drawing tools, UML | ERD tools, SQL DDL | DBMS-specific tools |
+| **Example** | Rectangle = STUDENT, Line = "enrolls in" | `Students(id PK, name, email)` | `CREATE TABLE ... TABLESPACE ...` |
+| **Data Types** | Generic (string, number) | Standard SQL (VARCHAR, INT) | DBMS-specific (VARCHAR2, NUMBER) |
+| **Relationships** | Crow's foot notation | Foreign keys | Indexes on FKs |
+| **Constraints** | Business rules (text) | SQL constraints | + Triggers, procedures |
+| **Performance** | Not considered | Not specified | Indexes, partitions, compression |
+| **Can Change?** | Requires redesign | Requires schema migration | Can tune without changing schema |
+
+:::
+
+---
+
+## Instances and Schemas
+
+::: {.callout-important icon=false}
+## 🔑 Schema vs Instance
+
+**Schema** = The **structure** of the database (blueprint)  
+**Instance** = The **actual data** at a specific moment (building occupants)
+
+| Aspect | Schema | Instance |
+|--------|--------|----------|
+| **Analogy** | Building blueprint | People currently in building |
+| **Frequency** | Changed rarely (design decisions) | Changes constantly (data operations) |
+| **Example** | Table structure: `Students(id, name, gpa)` | Actual rows: `(1001, 'Ahmad', 3.85)` |
+| **Defined by** | DDL (CREATE, ALTER) | DML (INSERT, UPDATE, DELETE) |
+| **Lifespan** | Months/years | Microseconds to months |
+:::
+
+### Visual Representation
+
+```{mermaid}
+%%| label: fig-schema-instance
+%%| fig-cap: "Schema vs Instance Over Time"
+
+graph TB
+    subgraph "Schema (Structure) - Changes Rarely"
+        S1["CREATE TABLE Students(<br/>student_id INT PRIMARY KEY,<br/>name VARCHAR(100),<br/>gpa DECIMAL(3,2))"]
+    end
+    
+    subgraph "Instance 1 (Data at 9:00 AM)"
+        I1["1001 | Ahmad Hasan | 3.85<br/>1002 | Sara Ali | 3.92"]
+    end
+    
+    subgraph "Instance 2 (Data at 2:00 PM)"
+        I2["1001 | Ahmad Hasan | 3.85<br/>1002 | Sara Ali | 3.92<br/>1003 | Omar Khalil | 3.78"]
+    end
+    
+    subgraph "Instance 3 (Data at 5:00 PM)"
+        I3["1001 | Ahmad Hasan | 3.88<br/>1002 | Sara Ali | 3.92<br/>1003 | Omar Khalil | 3.78"]
+    end
+    
+    S1 --> I1
+    S1 --> I2
+    S1 --> I3
+    
+    I1 -.->|INSERT new student| I2
+    I2 -.->|UPDATE GPA| I3
+    
+    style S1 fill:#fff4e1
+    style I1 fill:#e1f5ff
+    style I2 fill:#e1f5ff
+    style I3 fill:#e1f5ff
+```
+
+### Example: Schema Evolution
+
+```sql
+-- ============================================
+-- SCHEMA at Time T1 (Initial Design)
+-- ============================================
+CREATE TABLE Students (
+    student_id INT PRIMARY KEY,
+    full_name VARCHAR(100),
+    gpa DECIMAL(3,2)
+);
+
+-- Instance at 9:00 AM
+INSERT INTO Students VALUES (1001, 'Ahmad Hasan', 3.85);
+INSERT INTO Students VALUES (1002, 'Sara Ali', 3.92);
+
+-- Current state:
+-- student_id | full_name    | gpa
+-- -----------+--------------+-----
+-- 1001       | Ahmad Hasan  | 3.85
+-- 1002       | Sara Ali     | 3.92
+
+-- ============================================
+-- SCHEMA at Time T2 (After Migration)
+-- ============================================
+-- Split name into parts (schema change)
+ALTER TABLE Students 
+ADD first_name VARCHAR(50),
+ADD last_name VARCHAR(50);
+
+UPDATE Students 
+SET first_name = SPLIT_PART(full_name, ' ', 1),
+    last_name = SPLIT_PART(full_name, ' ', 2);
+
+ALTER TABLE Students DROP COLUMN full_name;
+
+-- New schema structure:
+-- Students(student_id PK, first_name, last_name, gpa)
+
+-- Same instance data, different structure:
+-- student_id | first_name | last_name | gpa
+-- -----------+------------+-----------+-----
+-- 1001       | Ahmad      | Hasan     | 3.85
+-- 1002       | Sara       | Ali       | 3.92
+
+-- ============================================
+-- Multiple Instances (Same Schema at T2)
+-- ============================================
+
+-- Instance at 10:00 AM (student added)
+INSERT INTO Students VALUES (1003, 'Omar', 'Khalil', 3.78);
+
+-- Instance at 2:00 PM (GPA updated)
+UPDATE Students SET gpa = 3.88 WHERE student_id = 1001;
+
+-- Instance at 4:00 PM (student deleted)
+DELETE FROM Students WHERE student_id = 1002;
+```
+
+---
+
+## Three-Tier Architecture
+
+The **three-tier architecture** separates the system into three logical layers (different from three-schema architecture!).
+
+```{mermaid}
+%%| label: fig-three-tier-arch
+%%| fig-cap: "Three-Tier Architecture for Database Applications"
+
+graph TB
+    subgraph "Tier 1: Presentation Layer"
+        UI[Web Browser<br/>Mobile App<br/>Desktop Client]
+    end
+    
+    subgraph "Tier 2: Application/Business Logic Layer"
+        APP[Application Server<br/>- Business Rules<br/>- Validation Logic<br/>- Authentication<br/>- API Endpoints]
+    end
+    
+    subgraph "Tier 3: Data Layer"
+        DB[(Database Server<br/>- Data Storage<br/>- Query Processing<br/>- Transaction Management)]
+    end
+    
+    UI <-->|HTTP/HTTPS<br/>JSON/XML| APP
+    APP <-->|SQL Queries<br/>JDBC/ODBC| DB
+    
+    style UI fill:#e1f5ff
+    style APP fill:#fff4e1
+    style DB fill:#e1ffe1
+```
+
+### Three-Tier Benefits
+
+::: {.panel-tabset}
+
+### Separation of Concerns
+
+Each tier has a specific job:
+
+**Presentation Tier:**
+
+User interface  
+Input validation (client-side)  
+Display formatting  
+User experience
+
+**Application Tier:**
+
+Business logic  
+Authentication & authorization  
+Data validation (server-side)  
+Processing rules
+
+**Data Tier:**
+
+Data storage & retrieval  
+Transaction management  
+Data integrity  
+Query optimization
+
+### Scalability
+
+Scale each tier independently:
+
+```plaintext
+┌─────────────────────────────────────┐
+│  100 Web Servers (Presentation)    │
+│  [Scale out horizontally]          │
+└─────────────────────────────────────┘
+              ↓
+┌─────────────────────────────────────┐
+│  20 Application Servers             │
+│  [Load balanced]                    │
+└─────────────────────────────────────┘
+              ↓
+┌─────────────────────────────────────┐
+│  3 Database Servers                 │
+│  [Master + Replicas]                │
+└─────────────────────────────────────┘
+```
+
+### Technology Independence
+
+Change one tier without affecting others:
+
+```plaintext
+Old: React → Node.js → MySQL
+     ↓         ↓          ↓
+New: Vue.js → Python → PostgreSQL
+     (UI)    (API)     (Data)
+```
+
+As long as APIs remain compatible!
+
+### Example Application
+
+**Student Portal - University Registration System:**
+
+```plaintext
+┌───────────────────────────────────────────┐
+│ TIER 1: REACT WEB APP                     │
+│  - Login page                             │
+│  - Course catalog page                    │
+│  - Registration form                      │
+│  - Grade view                             │
+└───────────────────────────────────────────┘
+                 ↓ HTTPS POST /api/register
+┌───────────────────────────────────────────┐
+│ TIER 2: NODE.JS + EXPRESS SERVER          │
+│                                           │
+│  POST /api/register                       │
+│  {                                        │
+│    studentId: 1001,                       │
+│    courseId: 205                          │
+│  }                                        │
+│                                           │
+│  Validation:                              │
+│  - Check student exists                   │
+│  - Check course has space                 │
+│  - Check no schedule conflicts            │
+│  - Check prerequisites met                │
+│                                           │
+│  If valid → Insert enrollment             │
+└───────────────────────────────────────────┘
+                 ↓ SQL INSERT
+┌───────────────────────────────────────────┐
+│ TIER 3: POSTGRESQL DATABASE                │
+│                                           │
+│  BEGIN TRANSACTION;                       │
+│                                           │
+│  -- Check capacity                        │
+│  SELECT COUNT(*) FROM Enrollments        │
+│  WHERE course_id = 205;                   │
+│                                           │
+│  -- Insert enrollment                     │
+│  INSERT INTO Enrollments                  │
+│  (student_id, course_id, enrollment_date) │
+│  VALUES (1001, 205, CURRENT_DATE);        │
+│                                           │
+│  COMMIT;                                  │
+└───────────────────────────────────────────┘
+```
+
+:::
+
+---
+
+## Summary: The Complete Design Journey
+
+```{mermaid}
+%%| label: fig-design-journey
+%%| fig-cap: "From Requirements to Running System"
+
+graph LR
+    A[Requirements<br/>Analysis] --> B[Conceptual<br/>Design<br/><br/>ER Diagram]
+    B --> C[Logical<br/>Design<br/><br/>Schema]
+    C --> D[Physical<br/>Design<br/><br/>SQL DDL]
+    D --> E[Implementation<br/><br/>Create DB]
+    E --> F[Application<br/>Development<br/><br/>3-Tier App]
+    F --> G[Deployment<br/><br/>Production]
+    
+    style A fill:#e1f5ff
+    style B fill:#fff4e1
+    style C fill:#ffe1f5
+    style D fill:#e1ffe1
+    style E fill:#f5e1ff
+    style F fill:#ffe1e1
+    style G fill:#e1ffe1
+```
+
+::: {.callout-tip}
+## Key Takeaways
+
+1. **Design is iterative:** You'll refine each level multiple times
+2. **Each level serves a purpose:**  
+   Conceptual = Communicate with stakeholders  
+   Logical = Define structure independent of technology  
+   Physical = Optimize for specific DBMS and workload
+3. **Abstraction protects investments:** Change physical without breaking logical
+4. **Documentation matters:** Future you will thank present you
+5. **One size doesn't fit all:** OLTP vs OLAP have different physical designs
+
+:::
+
+---
+
+## Chapter Exercises
+
+### Exercise 1: Identify Design Level
+
+For each artifact, identify whether it's **Conceptual**, **Logical**, or **Physical**:
+
+a) `CREATE INDEX idx_email ON Users(email) TABLESPACE fast_ssd;`
+b) `Users(user_id PK, email UNIQUE, password VARCHAR(255))`
+c) An ER diagram showing USER ←→ ORDER ←→ PRODUCT relationships
+d) `PARTITION BY RANGE (order_date) ...`
+e) `FOREIGN KEY (customer_id) REFERENCES Customers(id)`
+
+### Exercise 2: Design Progression
+
+Given this requirement:
+> "A library system where members borrow books. Track due dates and fines."
+
+Create:
+1. A simple ER diagram (conceptual)
+2. Relational schema (logical)
+3. Oracle CREATE TABLE statements with indexes (physical)
+
+### Exercise 3: Schema vs Instance
+
+```sql
+CREATE TABLE Books (
+    book_id INT PRIMARY KEY,
+    title VARCHAR(200),
+    copies_available INT
+);
+```
+
+Given this schema, write:
+1. Three different instances (data states) showing:  
+   Morning: 2 books, both available  
+   Afternoon: 1 book borrowed (copies_available decreases)  
+   Evening: Book returned (copies_available increases)
+
+---
+
+## Further Reading
+
+📖 **Database System Concepts** (Silberschatz) - Chapter 2: Database Design  
+📖 **Fundamentals of Database Systems** (Elmasri & Navathe) - Chapter 3-4  
+🔗 [Oracle Database Design Guide](https://docs.oracle.com/en/database/oracle/oracle-database/)  
+🔗 [PostgreSQL Documentation - DDL](https://www.postgresql.org/docs/current/ddl.html)
+
+---
+
+::: {.callout-note}
+## Next Chapter Preview
+
+In [Chapter 3: Relational Model & Theory](#sec-relational-model), we'll dive deep into:
+
+Mathematical foundations of the relational model  
+Relational algebra operations  
+Keys and functional dependencies  
+Normalization theory
+
+Now that you understand the design process, you're ready to master the theoretical foundation!
+:::
